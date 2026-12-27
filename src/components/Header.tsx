@@ -44,12 +44,6 @@ export function Header({
           </span>
         </a>
 
-        <nav className="header-nav" aria-label="Primary">
-          <a href="#studio">{t.navStudio}</a>
-          <a href="#collection">{t.navCollection}</a>
-          <a href="#process">{t.navProcess}</a>
-        </nav>
-
         <div className="header-actions">
           <button
             type="button"

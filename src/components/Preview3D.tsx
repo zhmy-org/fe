@@ -39,6 +39,7 @@ interface Preview3DProps {
   printabilityReport?: PrintabilityReport | null;
   onAdminExport?: (format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
   onToggleMarkerMount?: () => void;
+  onToggleMapProvider?: () => void;
   onCheckPrintability?: () => void;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
@@ -128,6 +129,7 @@ export function Preview3D({
   printabilityReport = null,
   onAdminExport,
   onToggleMarkerMount,
+  onToggleMapProvider,
   onCheckPrintability,
   onToggleFrame,
   onToggleWireframe,
@@ -516,6 +518,18 @@ export function Preview3D({
           <span>{t.step2Title}</span>
         </h3>
         <div className="preview-toolbar">
+          {canAdminExport && onToggleMapProvider && (
+            <button
+              type="button"
+              className={`tool-chip ${(settings.mapProvider ?? 'overpass') === 'overture' ? 'active' : ''}`}
+              onClick={onToggleMapProvider}
+              title="Switch map data provider between live Overpass (OSM) and Overture Maps PMTiles"
+            >
+              <span>
+                {(settings.mapProvider ?? 'overpass') === 'overture' ? 'Overture' : 'OSM'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className={`tool-chip ${settings.colorStyle === 'natural' ? 'active' : ''}`}
@@ -578,11 +592,8 @@ export function Preview3D({
             <span>{t.previewEmptyDesc}</span>
           </div>
         )}
-        <div className="viewport-overlay-bottom">
-          <span>{t.previewHint}</span>
-          {stats && <span className="source-pill">{stats.sourceLabel}</span>}
-        </div>
       </div>
+      <p className="preview-caption-hint">{t.previewHint}</p>
 
       {canAdminExport && onAdminExport && (
         <div className="admin-export-strip">
@@ -687,7 +698,7 @@ export function Preview3D({
         </div>
       )}
 
-      {stats && (
+      {canAdminExport && stats && (
         <div className="model-stats-grid">
           <div className="stat-box">
             <span className="stat-label">{t.statsPrintSize}</span>

@@ -30,14 +30,12 @@ import {
   decodeTier1Preview,
 } from './services/previewDecoder';
 import { Header } from './components/Header';
-import { HeroBanner } from './components/HeroBanner';
 import { MapSelector } from './components/MapSelector';
 import { Preview3D } from './components/Preview3D';
 import { ConfigPanel } from './components/ConfigPanel';
 import { OrderSummaryBar } from './components/OrderSummaryBar';
 import { GuestStudioGate } from './components/GuestStudioGate';
 import { AuthModal } from './components/AuthModal';
-import { WorkshopShowcase } from './components/WorkshopShowcase';
 import { OrderDrawer } from './components/OrderDrawer';
 import { AdminPortal } from './components/AdminPortal';
 
@@ -75,6 +73,7 @@ const INITIAL_SETTINGS: FabricationSettings = {
   customPlatesX: 3,
   customPlatesY: 2,
   markerMount: 'socket',
+  mapProvider: 'overpass',
 };
 
 export default function App() {
@@ -207,6 +206,7 @@ export default function App() {
             customPlatesX: s.customPlatesX,
             customPlatesY: s.customPlatesY,
             markerMount: s.markerMount,
+            mapProvider: s.mapProvider,
           },
           controller.signal
         );
@@ -260,6 +260,7 @@ export default function App() {
         frameSizeId: settings.frameSizeId,
         customPlatesX: settings.customPlatesX,
         customPlatesY: settings.customPlatesY,
+        mapProvider: settings.mapProvider,
         layers: settings.layers,
         waterCutout: settings.waterCutout,
         baseThicknessMm: settings.baseThicknessMm,
@@ -277,6 +278,7 @@ export default function App() {
       settings.exaggeration,
       settings.frameSizeId,
       settings.layers,
+      settings.mapProvider,
       settings.markers,
       settings.maxReliefHeightMm,
       settings.smoothing,
@@ -393,6 +395,7 @@ export default function App() {
       customPlatesX: settings.customPlatesX,
       customPlatesY: settings.customPlatesY,
       markerMount: settings.markerMount,
+      mapProvider: settings.mapProvider,
     };
     const item: OrderItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -439,6 +442,7 @@ export default function App() {
     customPlatesX: settings.customPlatesX,
     customPlatesY: settings.customPlatesY,
     markerMount: settings.markerMount,
+    mapProvider: settings.mapProvider,
   });
 
   const handleQuickAdminExport = async (
@@ -507,16 +511,8 @@ export default function App() {
         </main>
       ) : (
       <main>
-        <HeroBanner t={t} />
-
         <section id="studio" className="studio-section">
           <div className="container">
-            <div className="section-heading">
-              <span className="eyebrow">{t.studioEyebrow}</span>
-              <h2>{t.studioTitle}</h2>
-              <p>{t.studioDesc}</p>
-            </div>
-
             {authLoading ? (
               <div className="panel-card studio-loading-card">
                 <span>{t.authSubmitting}</span>
@@ -571,6 +567,14 @@ export default function App() {
                               : 'socket',
                         })
                       }
+                      onToggleMapProvider={() =>
+                        updateSettings({
+                          mapProvider:
+                            (settings.mapProvider ?? 'overpass') === 'overture'
+                              ? 'overpass'
+                              : 'overture',
+                        })
+                      }
                       onCheckPrintability={() => void handleCheckPrintability()}
                       onToggleFrame={() =>
                         updateSettings({ showFrame: !settings.showFrame })
@@ -613,8 +617,6 @@ export default function App() {
             )}
           </div>
         </section>
-
-        <WorkshopShowcase lang={lang} t={t} />
       </main>
       )}
 

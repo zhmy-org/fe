@@ -1,6 +1,7 @@
 export type Language = 'sr' | 'en';
 export type Currency = 'RSD' | 'EUR';
 export type MapMode = 'terrain' | 'city';
+export type MapProvider = 'overpass' | 'overture';
 export type ColorStyle = 'material' | 'natural';
 export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
 export type MarkerIconId = 'pin' | 'home' | 'heart' | 'star' | 'flag' | 'anchor';
@@ -144,6 +145,7 @@ export interface FabricationSettings {
   customPlatesX?: number;
   customPlatesY?: number;
   markerMount?: MarkerMount;
+  mapProvider?: MapProvider;
 }
 
 export interface Tier1PreviewLayer {
@@ -206,6 +208,7 @@ export interface MapPreviewRequest {
   customPlatesX?: number;
   customPlatesY?: number;
   markerMount?: MarkerMount;
+  mapProvider?: MapProvider;
 }
 
 export interface OrderItem {
