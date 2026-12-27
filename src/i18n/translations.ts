@@ -175,6 +175,12 @@ export interface Dictionary {
   adminHistoryTitle: string;
   adminDownloaded: string;
   adminQuickExportLabel: string;
+  printCheckBtn: string;
+  printCheckSupportFree: string;
+  printCheckBridgesOnly: string;
+  printCheckOverhangsFound: string;
+  printCheckNonBridgeCount: string;
+  printCheckBridgeCount: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -372,6 +378,12 @@ export const translations: Record<Language, Dictionary> = {
     adminHistoryTitle: 'Istorija promena',
     adminDownloaded: 'Preuzeto',
     adminQuickExportLabel: 'Admin izvoz:',
+    printCheckBtn: 'Provera štampe',
+    printCheckSupportFree: '0 non-bridge prepusta · Bez potpore',
+    printCheckBridgesOnly: 'Potpora potrebna samo ispod mostova',
+    printCheckOverhangsFound: 'Nađeno {count} non-bridge prepusta',
+    printCheckNonBridgeCount: 'non-bridge',
+    printCheckBridgeCount: 'mostovi',
   },
   en: {
     brandTagline: 'Wood · 3D Print · CNC · Serbia',
@@ -567,5 +579,11 @@ export const translations: Record<Language, Dictionary> = {
     adminHistoryTitle: 'Audit History',
     adminDownloaded: 'Downloaded',
     adminQuickExportLabel: 'Admin Export:',
+    printCheckBtn: 'Print Check',
+    printCheckSupportFree: '0 non-bridge overhangs · Support-free',
+    printCheckBridgesOnly: 'Supports needed under bridges only',
+    printCheckOverhangsFound: '{count} non-bridge overhang(s) detected',
+    printCheckNonBridgeCount: 'non-bridge',
+    printCheckBridgeCount: 'bridges',
   },
 };

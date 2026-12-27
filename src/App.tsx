@@ -8,6 +8,7 @@ import {
   MapLayers,
   MapPreset,
   OrderItem,
+  PrintabilityReport,
 } from './types/map';
 import { translations } from './i18n/translations';
 import {
@@ -18,6 +19,7 @@ import {
 } from './data/catalog';
 import {
   ApiError,
+  checkAdminPrintabilityApi,
   downloadAdminExportApi,
   fetchCurrentUser,
   fetchTier1Preview,
@@ -94,6 +96,8 @@ export default function App() {
       : 'store'
   );
   const [exportingFormat, setExportingFormat] = useState<'stl' | 'png' | 'svg' | 'json' | null>(null);
+  const [checkingPrintability, setCheckingPrintability] = useState(false);
+  const [printabilityReport, setPrintabilityReport] = useState<PrintabilityReport | null>(null);
 
   const boundsRef = useRef<GeoBounds>(INITIAL_BOUNDS);
   const lastGeneratedBoundsRef = useRef<GeoBounds>(INITIAL_BOUNDS);
@@ -173,6 +177,7 @@ export default function App() {
 
       setIsGenerating(true);
       setPreviewError(null);
+      setPrintabilityReport(null);
       try {
         const res = await fetchTier1Preview(
           {
@@ -395,35 +400,47 @@ export default function App() {
     }
   };
 
+  const buildCurrentMapPayload = () => ({
+    bounds: lastGeneratedBoundsRef.current,
+    mode: settings.mode,
+    frameSizeId: settings.frameSizeId,
+    woodFinishId: settings.woodFinishId,
+    reliefMaterialId: settings.reliefMaterialId,
+    baseThicknessMm: settings.baseThicknessMm,
+    maxReliefHeightMm: settings.maxReliefHeightMm,
+    exaggeration: settings.exaggeration,
+    smoothing: settings.smoothing,
+    buildingScale: settings.buildingScale,
+    plaqueTitle: settings.plaqueTitle,
+    plaqueSubtitle: settings.plaqueSubtitle,
+    layers: settings.layers,
+    colorStyle: settings.colorStyle,
+    waterCutout: settings.waterCutout,
+    markers: settings.markers,
+  });
+
   const handleQuickAdminExport = async (format: 'stl' | 'png' | 'svg' | 'json') => {
     setExportingFormat(format);
     setPreviewError(null);
     try {
-      await downloadAdminExportApi(
-        {
-          bounds: lastGeneratedBoundsRef.current,
-          mode: settings.mode,
-          frameSizeId: settings.frameSizeId,
-          woodFinishId: settings.woodFinishId,
-          reliefMaterialId: settings.reliefMaterialId,
-          baseThicknessMm: settings.baseThicknessMm,
-          maxReliefHeightMm: settings.maxReliefHeightMm,
-          exaggeration: settings.exaggeration,
-          smoothing: settings.smoothing,
-          buildingScale: settings.buildingScale,
-          plaqueTitle: settings.plaqueTitle,
-          plaqueSubtitle: settings.plaqueSubtitle,
-          layers: settings.layers,
-          colorStyle: settings.colorStyle,
-          waterCutout: settings.waterCutout,
-          markers: settings.markers,
-        },
-        format
-      );
+      await downloadAdminExportApi(buildCurrentMapPayload(), format);
     } catch (err) {
       setPreviewError(err instanceof Error ? err.message : t.previewErrGeneric);
     } finally {
       setExportingFormat(null);
+    }
+  };
+
+  const handleCheckPrintability = async () => {
+    setCheckingPrintability(true);
+    setPreviewError(null);
+    try {
+      const report = await checkAdminPrintabilityApi(buildCurrentMapPayload());
+      setPrintabilityReport(report);
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : t.previewErrGeneric);
+    } finally {
+      setCheckingPrintability(false);
     }
   };
 
@@ -519,7 +536,10 @@ export default function App() {
                       errorMessage={previewError}
                       canAdminExport={canAdminExport}
                       exportingFormat={exportingFormat}
+                      checkingPrintability={checkingPrintability}
+                      printabilityReport={printabilityReport}
                       onAdminExport={(fmt) => void handleQuickAdminExport(fmt)}
+                      onCheckPrintability={() => void handleCheckPrintability()}
                       onToggleFrame={() =>
                         updateSettings({ showFrame: !settings.showFrame })
                       }

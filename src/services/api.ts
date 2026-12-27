@@ -7,6 +7,7 @@ import {
   OrderCounts,
   OrderItem,
   OrderStatus,
+  PrintabilityReport,
   Tier1PreviewResponse,
 } from '../types/map';
 
@@ -253,6 +254,25 @@ export async function getAdminStatusApi(): Promise<AdminStatusSummary> {
     throw new ApiError(res.status, await readErrorMessage(res));
   }
   return (await res.json()) as AdminStatusSummary;
+}
+
+export async function checkAdminPrintabilityApi(
+  payload: MapPreviewRequest
+): Promise<PrintabilityReport> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/maps/printability`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  const data = (await res.json()) as { printability: PrintabilityReport };
+  return data.printability;
 }
 
 export async function downloadAdminExportApi(

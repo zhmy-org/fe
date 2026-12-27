@@ -259,3 +259,14 @@ export interface AdminStatusSummary {
     note: string;
   };
 }
+
+export interface PrintabilityReport {
+  isSupportFreeNonBridge: boolean;
+  totalTriangles: number;
+  minZMm: number;
+  maxZMm: number;
+  nonBridgeOverhangTriangles: number;
+  bridgeOverhangTriangles: number;
+  hasBridgeSpansOverCutout: boolean;
+  warnings: string[];
+}

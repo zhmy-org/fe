@@ -2201,15 +2201,54 @@ input {
 /* Admin Export Strip in Preview3D */
 .admin-export-strip {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.45rem;
   margin-top: 0.7rem;
   padding: 0.55rem 0.75rem;
   border-radius: 10px;
   border: 1px dashed var(--accent-forest);
   background: rgba(31, 61, 47, 0.06);
+}
+
+.admin-export-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.printability-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.76rem;
+}
+
+.printability-summary.ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.printability-summary.warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.printability-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.printability-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  opacity: 0.9;
 }
 
 .admin-export-label {

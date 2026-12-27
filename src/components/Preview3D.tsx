@@ -4,16 +4,19 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   AlertTriangle,
   Box,
+  CheckCircle2,
   Download,
   Eye,
   Grid3x3,
   Loader2,
   Palette,
   RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   FabricationSettings,
   FrameSize,
+  PrintabilityReport,
   ReliefMaterial,
   WoodFinish,
 } from '../types/map';
@@ -31,7 +34,10 @@ interface Preview3DProps {
   errorMessage: string | null;
   canAdminExport?: boolean;
   exportingFormat?: 'stl' | 'png' | 'svg' | 'json' | null;
+  checkingPrintability?: boolean;
+  printabilityReport?: PrintabilityReport | null;
   onAdminExport?: (format: 'stl' | 'png' | 'svg' | 'json') => void;
+  onCheckPrintability?: () => void;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
   onToggleColorStyle: () => void;
@@ -116,7 +122,10 @@ export function Preview3D({
   errorMessage,
   canAdminExport = false,
   exportingFormat = null,
+  checkingPrintability = false,
+  printabilityReport = null,
   onAdminExport,
+  onCheckPrintability,
   onToggleFrame,
   onToggleWireframe,
   onToggleColorStyle,
@@ -574,28 +583,81 @@ export function Preview3D({
 
       {canAdminExport && onAdminExport && (
         <div className="admin-export-strip">
-          <span className="admin-export-label">
-            <Download size={14} />
-            <span>{t.adminQuickExportLabel}</span>
-          </span>
-          <div className="admin-export-btns">
-            {(['stl', 'png', 'svg', 'json'] as const).map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                className="tool-chip"
-                disabled={Boolean(exportingFormat)}
-                onClick={() => onAdminExport(fmt)}
-              >
-                {exportingFormat === fmt ? (
-                  <Loader2 size={13} className="spin" />
-                ) : (
-                  <Download size={13} />
-                )}
-                <span>{fmt === 'png' ? '16-bit PNG' : fmt.toUpperCase()}</span>
-              </button>
-            ))}
+          <div className="admin-export-row">
+            <span className="admin-export-label">
+              <Download size={14} />
+              <span>{t.adminQuickExportLabel}</span>
+            </span>
+            <div className="admin-export-btns">
+              {onCheckPrintability && (
+                <button
+                  type="button"
+                  className="tool-chip active"
+                  disabled={checkingPrintability || Boolean(exportingFormat)}
+                  onClick={onCheckPrintability}
+                >
+                  {checkingPrintability ? (
+                    <Loader2 size={13} className="spin" />
+                  ) : (
+                    <ShieldCheck size={13} />
+                  )}
+                  <span>{t.printCheckBtn}</span>
+                </button>
+              )}
+              {(['stl', 'png', 'svg', 'json'] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  className="tool-chip"
+                  disabled={Boolean(exportingFormat)}
+                  onClick={() => onAdminExport(fmt)}
+                >
+                  {exportingFormat === fmt ? (
+                    <Loader2 size={13} className="spin" />
+                  ) : (
+                    <Download size={13} />
+                  )}
+                  <span>{fmt === 'png' ? '16-bit PNG' : fmt.toUpperCase()}</span>
+                </button>
+              ))}
+            </div>
           </div>
+
+          {printabilityReport && (
+            <div
+              className={`printability-summary ${
+                printabilityReport.isSupportFreeNonBridge ? 'ok' : 'warn'
+              }`}
+            >
+              <span className="printability-status">
+                {printabilityReport.isSupportFreeNonBridge ? (
+                  <CheckCircle2 size={14} />
+                ) : (
+                  <AlertTriangle size={14} />
+                )}
+                <strong>
+                  {printabilityReport.isSupportFreeNonBridge
+                    ? printabilityReport.hasBridgeSpansOverCutout
+                      ? t.printCheckBridgesOnly
+                      : t.printCheckSupportFree
+                    : t.printCheckOverhangsFound.replace(
+                        '{count}',
+                        String(printabilityReport.nonBridgeOverhangTriangles)
+                      )}
+                </strong>
+              </span>
+              <span className="printability-meta">
+                Z: {printabilityReport.minZMm.toFixed(2)}–
+                {printabilityReport.maxZMm.toFixed(2)} mm ·{' '}
+                {printabilityReport.totalTriangles.toLocaleString('en-US')} tris ·{' '}
+                {t.printCheckNonBridgeCount}:{' '}
+                {printabilityReport.nonBridgeOverhangTriangles}
+                {printabilityReport.hasBridgeSpansOverCutout
+                  ? ` · ${t.printCheckBridgeCount}: ${printabilityReport.bridgeOverhangTriangles}`
+                  : ''}
+              </span>
+            </div>
+          )}
         </div>
       )}
 
