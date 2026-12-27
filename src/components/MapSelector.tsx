@@ -117,7 +117,7 @@ export function MapSelector({
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [currentBounds, setCurrentBounds] = useState<GeoBounds | null>(null);
-  const [activePresetId, setActivePresetId] = useState<string>('tara');
+  const [activePresetId, setActivePresetId] = useState<string>('beograd');
   const [selectedIcon, setSelectedIcon] = useState<MarkerIconId>('pin');
   const [selectedColor, setSelectedColor] = useState<string>(MARKER_COLORS[0]);
   const [placingMarker, setPlacingMarker] = useState(false);
@@ -186,7 +186,7 @@ export function MapSelector({
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
-    const initial = MAP_PRESETS[0];
+    const initial = MAP_PRESETS.find((p) => p.id === 'beograd') ?? MAP_PRESETS[0];
     const map = L.map(mapContainerRef.current, {
       center: initial.center,
       zoom: initial.zoom,

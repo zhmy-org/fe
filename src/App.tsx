@@ -40,14 +40,14 @@ import { OrderDrawer } from './components/OrderDrawer';
 import { AdminPortal } from './components/AdminPortal';
 
 const INITIAL_BOUNDS: GeoBounds = {
-  north: 43.98,
-  south: 43.84,
-  east: 19.54,
-  west: 19.35,
+  north: 44.828,
+  south: 44.812,
+  east: 20.466,
+  west: 20.442,
 };
 
 const INITIAL_SETTINGS: FabricationSettings = {
-  mode: 'terrain',
+  mode: 'city',
   frameSizeId: '30x30',
   woodFinishId: 'oak',
   reliefMaterialId: 'pla-ivory',
@@ -56,8 +56,8 @@ const INITIAL_SETTINGS: FabricationSettings = {
   exaggeration: 1.8,
   smoothing: 1,
   buildingScale: 1.0,
-  plaqueTitle: 'PLANINA TARA',
-  plaqueSubtitle: '43.91° N · 19.44° E',
+  plaqueTitle: 'BEOGRAD — KALEMEGDAN',
+  plaqueSubtitle: '44.82° N · 20.45° E',
   showFrame: true,
   wireframe: false,
   layers: {
@@ -65,10 +65,10 @@ const INITIAL_SETTINGS: FabricationSettings = {
     water: true,
     greenery: true,
     roads: true,
-    buildings: false,
+    buildings: true,
   },
   colorStyle: 'natural',
-  waterCutout: false,
+  waterCutout: true,
   markers: [],
   customPlatesX: 3,
   customPlatesY: 2,
