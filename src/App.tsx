@@ -1,49 +1,45 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CityData,
+  AuthUser,
   Currency,
   FabricationSettings,
   GeoBounds,
-  GeneratedModelStats,
   Language,
-  MapMode,
+  MapLayers,
   MapPreset,
   OrderItem,
-  TerrainGrid,
+  PrintabilityReport,
 } from './types/map';
 import { translations } from './i18n/translations';
 import {
-  FRAME_SIZES,
   MAP_PRESETS,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
+  resolveFrameSize,
 } from './data/catalog';
-import { fetchTerrainGrid } from './services/elevation';
-import { fetchCityData } from './services/overpass';
 import {
-  buildCityMeshes,
-  buildTerrainSolidGeometry,
-  CityBuildResult,
-  TerrainBuildResult,
-} from './engine/meshBuilder';
-import { buildBinaryStl, downloadBlob } from './engine/stlExporter';
+  ApiError,
+  checkAdminPrintabilityApi,
+  downloadAdminExportApi,
+  fetchCurrentUser,
+  fetchTier1Preview,
+  logoutUser,
+} from './services/api';
 import {
-  encode16BitGrayscalePng,
-  rasterizeCityHeightmap,
-} from './engine/heightmapExporter';
-import {
-  buildCityLayeredSvg,
-  buildTerrainContourSvg,
-} from './engine/svgExporter';
-import { buildWorkshopJobSpec, slugifyFilename } from './engine/specExporter';
+  DecodedPreviewModel,
+  decodeTier1Preview,
+} from './services/previewDecoder';
 import { Header } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
 import { MapSelector } from './components/MapSelector';
 import { Preview3D } from './components/Preview3D';
 import { ConfigPanel } from './components/ConfigPanel';
-import { ExportPanel } from './components/ExportPanel';
+import { OrderSummaryBar } from './components/OrderSummaryBar';
+import { GuestStudioGate } from './components/GuestStudioGate';
+import { AuthModal } from './components/AuthModal';
 import { WorkshopShowcase } from './components/WorkshopShowcase';
 import { OrderDrawer } from './components/OrderDrawer';
+import { AdminPortal } from './components/AdminPortal';
 
 const INITIAL_BOUNDS: GeoBounds = {
   north: 43.98,
@@ -61,36 +57,69 @@ const INITIAL_SETTINGS: FabricationSettings = {
   maxReliefHeightMm: 16,
   exaggeration: 1.8,
   smoothing: 1,
-  resolution: 140,
-  contourLayers: 12,
   buildingScale: 1.1,
   plaqueTitle: 'PLANINA TARA',
   plaqueSubtitle: '43.91° N · 19.44° E',
   showFrame: true,
   wireframe: false,
+  layers: {
+    elevation: true,
+    water: true,
+    greenery: true,
+    roads: true,
+    buildings: false,
+  },
+  colorStyle: 'natural',
+  waterCutout: false,
+  markers: [],
+  customPlatesX: 3,
+  customPlatesY: 2,
+  markerMount: 'socket',
 };
 
 export default function App() {
   const [lang, setLang] = useState<Language>('sr');
   const [currency, setCurrency] = useState<Currency>('RSD');
   const [settings, setSettings] = useState<FabricationSettings>(INITIAL_SETTINGS);
-  const [bounds, setBounds] = useState<GeoBounds>(INITIAL_BOUNDS);
-  const [isGenerating, setIsGenerating] = useState(false);
 
-  const [terrainGrid, setTerrainGrid] = useState<TerrainGrid | null>(null);
-  const [cityData, setCityData] = useState<CityData | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('register');
+
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [previewModel, setPreviewModel] = useState<DecodedPreviewModel | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeView, setActiveView] = useState<'store' | 'admin'>(() =>
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+      ? 'admin'
+      : 'store'
+  );
+  const [exportingFormat, setExportingFormat] = useState<'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null>(null);
+  const [checkingPrintability, setCheckingPrintability] = useState(false);
+  const [printabilityReport, setPrintabilityReport] = useState<PrintabilityReport | null>(null);
 
   const boundsRef = useRef<GeoBounds>(INITIAL_BOUNDS);
-  const initialLoadDone = useRef(false);
+  const lastGeneratedBoundsRef = useRef<GeoBounds>(INITIAL_BOUNDS);
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const settingsRef = useRef<FabricationSettings>(INITIAL_SETTINGS);
+  const lastFetchedUserIdRef = useRef<string | null>(null);
+  const prevFrameSizeIdRef = useRef<string>(INITIAL_SETTINGS.frameSizeId);
+  settingsRef.current = settings;
 
   const t = translations[lang];
 
   const frame = useMemo(
     () =>
-      FRAME_SIZES.find((f) => f.id === settings.frameSizeId) ?? FRAME_SIZES[1],
-    [settings.frameSizeId]
+      resolveFrameSize(
+        settings.frameSizeId,
+        settings.customPlatesX,
+        settings.customPlatesY
+      ),
+    [settings.frameSizeId, settings.customPlatesX, settings.customPlatesY]
   );
 
   const wood = useMemo(
@@ -108,134 +137,217 @@ export default function App() {
   );
 
   const totalPriceRsd =
+    previewModel?.estimatedPriceRsd ??
     frame.priceRsd + wood.priceDeltaRsd + material.priceDeltaRsd;
 
   const handleBoundsChange = useCallback((next: GeoBounds) => {
     boundsRef.current = next;
-    setBounds(next);
   }, []);
 
-  const generateFromArea = useCallback(
-    async (overrideMode?: MapMode, overrideBounds?: GeoBounds) => {
-      const activeMode = overrideMode ?? settings.mode;
+  // Dispose Three.js geometries whenever previewModel changes or unmounts
+  useEffect(() => {
+    return () => {
+      previewModel?.allGeometries.forEach((g) => g.dispose());
+    };
+  }, [previewModel]);
+
+  // Check current session once on mount without triggering any map requests for guests
+  useEffect(() => {
+    let active = true;
+    fetchCurrentUser()
+      .then((user) => {
+        if (active) setAuthUser(user);
+      })
+      .catch(() => {
+        if (active) setAuthUser(null);
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const requestPreview = useCallback(
+    async (
+      overrideBounds?: GeoBounds,
+      overrideSettings?: FabricationSettings
+    ) => {
+      activeAbortRef.current?.abort();
+      const controller = new AbortController();
+      activeAbortRef.current = controller;
+
+      const s = overrideSettings ?? settingsRef.current;
       const activeBounds = overrideBounds ?? boundsRef.current;
-      const aspect = frame.innerWidthMm / frame.innerHeightMm;
+      lastGeneratedBoundsRef.current = activeBounds;
 
       setIsGenerating(true);
+      setPreviewError(null);
+      setPrintabilityReport(null);
       try {
-        if (activeMode === 'terrain') {
-          const grid = await fetchTerrainGrid(
-            activeBounds,
-            settings.resolution,
-            aspect
-          );
-          setTerrainGrid(grid);
+        const res = await fetchTier1Preview(
+          {
+            bounds: activeBounds,
+            mode: s.mode,
+            frameSizeId: s.frameSizeId,
+            woodFinishId: s.woodFinishId,
+            reliefMaterialId: s.reliefMaterialId,
+            baseThicknessMm: s.baseThicknessMm,
+            maxReliefHeightMm: s.maxReliefHeightMm,
+            exaggeration: s.exaggeration,
+            smoothing: s.smoothing,
+            buildingScale: s.buildingScale,
+            plaqueTitle: s.plaqueTitle,
+            plaqueSubtitle: s.plaqueSubtitle,
+            layers: s.layers,
+            colorStyle: s.colorStyle,
+            waterCutout: s.waterCutout,
+            markers: s.markers,
+            customPlatesX: s.customPlatesX,
+            customPlatesY: s.customPlatesY,
+            markerMount: s.markerMount,
+          },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        const decoded = decodeTier1Preview(res);
+        setPreviewModel(decoded);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthUser(null);
+          setPreviewModel(null);
+          setPreviewError(t.previewErrSession);
+          setAuthModalMode('login');
+          setAuthModalOpen(true);
+        } else if (err instanceof ApiError && err.status === 429) {
+          setPreviewError(t.previewErrRateLimit);
         } else {
-          const city = await fetchCityData(activeBounds);
-          setCityData(city);
+          setPreviewError(t.previewErrGeneric);
         }
       } finally {
-        setIsGenerating(false);
+        if (activeAbortRef.current === controller) {
+          setIsGenerating(false);
+        }
       }
     },
-    [frame.innerHeightMm, frame.innerWidthMm, settings.mode, settings.resolution]
+    [t.previewErrGeneric, t.previewErrRateLimit, t.previewErrSession]
   );
 
-  // Trigger initial 3D generation on mount once Leaflet initializes bounds
+  // Trigger initial protected preview when a user signs in (and clean up on sign-out)
   useEffect(() => {
-    if (initialLoadDone.current) return;
-    initialLoadDone.current = true;
+    if (!authUser) {
+      lastFetchedUserIdRef.current = null;
+      activeAbortRef.current?.abort();
+      setPreviewModel(null);
+      setPreviewError(null);
+      setIsGenerating(false);
+      return;
+    }
+    if (lastFetchedUserIdRef.current === authUser.id) return;
+    lastFetchedUserIdRef.current = authUser.id;
     const timer = window.setTimeout(() => {
-      void generateFromArea('terrain', boundsRef.current);
+      void requestPreview(boundsRef.current, settingsRef.current);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [authUser, requestPreview]);
+
+  // Debounced Tier 1 preview refresh when geometry-affecting settings change
+  const geometrySignature = useMemo(
+    () =>
+      JSON.stringify({
+        frameSizeId: settings.frameSizeId,
+        customPlatesX: settings.customPlatesX,
+        customPlatesY: settings.customPlatesY,
+        layers: settings.layers,
+        waterCutout: settings.waterCutout,
+        baseThicknessMm: settings.baseThicknessMm,
+        maxReliefHeightMm: settings.maxReliefHeightMm,
+        exaggeration: settings.exaggeration,
+        smoothing: settings.smoothing,
+        buildingScale: settings.buildingScale,
+        markers: settings.markers,
+      }),
+    [
+      settings.baseThicknessMm,
+      settings.buildingScale,
+      settings.customPlatesX,
+      settings.customPlatesY,
+      settings.exaggeration,
+      settings.frameSizeId,
+      settings.layers,
+      settings.markers,
+      settings.maxReliefHeightMm,
+      settings.smoothing,
+      settings.waterCutout,
+    ]
+  );
+
+  const prevSignatureRef = useRef<string>(geometrySignature);
+  useEffect(() => {
+    if (!authUser) {
+      prevSignatureRef.current = geometrySignature;
+      prevFrameSizeIdRef.current = settings.frameSizeId;
+      return;
+    }
+    if (prevSignatureRef.current === geometrySignature) return;
+    const frameChanged = prevFrameSizeIdRef.current !== settings.frameSizeId;
+    prevSignatureRef.current = geometrySignature;
+    prevFrameSizeIdRef.current = settings.frameSizeId;
+
+    const timer = window.setTimeout(() => {
+      const targetBounds = frameChanged
+        ? boundsRef.current
+        : lastGeneratedBoundsRef.current;
+      void requestPreview(targetBounds, settingsRef.current);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [generateFromArea]);
-
-  // Build Three.js & exportable terrain geometry live whenever grid/sliders change
-  const terrainResult: TerrainBuildResult | null = useMemo(() => {
-    if (settings.mode !== 'terrain' || !terrainGrid) return null;
-    return buildTerrainSolidGeometry(terrainGrid, frame, settings);
-  }, [settings, terrainGrid, frame]);
-
-  useEffect(() => {
-    return () => {
-      terrainResult?.geometry.dispose();
-    };
-  }, [terrainResult]);
-
-  // Build Three.js & exportable city geometry live whenever city data/sliders change
-  const cityResult: CityBuildResult | null = useMemo(() => {
-    if (settings.mode !== 'city' || !cityData) return null;
-    return buildCityMeshes(cityData, frame, settings);
-  }, [settings, cityData, frame]);
-
-  useEffect(() => {
-    return () => {
-      cityResult?.allExportGeometries.forEach((g) => g.dispose());
-    };
-  }, [cityResult]);
-
-  const stats: GeneratedModelStats | null = useMemo(() => {
-    if (settings.mode === 'terrain' && terrainResult && terrainGrid) {
-      return {
-        triangles: terrainResult.triangles,
-        widthMm: frame.innerWidthMm,
-        heightMm: frame.innerHeightMm,
-        totalThicknessMm: terrainResult.totalThicknessMm,
-        minElevM: terrainGrid.minElevation,
-        maxElevM: terrainGrid.maxElevation,
-        sourceLabel:
-          terrainGrid.source === 'aws-terrarium'
-            ? t.sourceLiveDem
-            : t.sourceFallback,
-      };
-    }
-    if (settings.mode === 'city' && cityResult && cityData) {
-      return {
-        triangles: cityResult.triangles,
-        widthMm: frame.innerWidthMm,
-        heightMm: frame.innerHeightMm,
-        totalThicknessMm: cityResult.totalThicknessMm,
-        buildingCount: cityData.buildings.length,
-        roadCount: cityData.roads.length,
-        sourceLabel:
-          cityData.source === 'osm-overpass'
-            ? t.sourceLiveOsm
-            : t.sourceFallback,
-      };
-    }
-    return null;
-  }, [settings.mode, terrainResult, terrainGrid, cityResult, cityData, frame, t]);
-
-  const isFallback =
-    (settings.mode === 'terrain' &&
-      terrainGrid?.source === 'procedural-fallback') ||
-    (settings.mode === 'city' && cityData?.source === 'procedural-fallback');
+  }, [authUser, geometrySignature, requestPreview, settings.frameSizeId]);
 
   const updateSettings = (patch: Partial<FabricationSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleModeChange = (nextMode: MapMode) => {
-    setSettings((prev) => ({ ...prev, mode: nextMode }));
-    if (nextMode === 'city' && !cityData) {
-      void generateFromArea('city', boundsRef.current);
-    } else if (nextMode === 'terrain' && !terrainGrid) {
-      void generateFromArea('terrain', boundsRef.current);
-    }
+  const handleToggleLayer = (key: keyof MapLayers) => {
+    setSettings((prev) => {
+      const nextVal = !prev.layers[key];
+      const nextLayers = { ...prev.layers, [key]: nextVal };
+      const nextMode = nextLayers.buildings ? 'city' : 'terrain';
+      return { ...prev, mode: nextMode, layers: nextLayers };
+    });
   };
 
   const handleSelectPreset = (preset: MapPreset) => {
-    setSettings((prev) => ({
-      ...prev,
+    const isCity = preset.mode === 'city';
+    const nextSettings: FabricationSettings = {
+      ...settingsRef.current,
       mode: preset.mode,
+      layers: {
+        ...settingsRef.current.layers,
+        elevation: true,
+        water: true,
+        greenery: true,
+        roads: true,
+        buildings: isCity,
+      },
       plaqueTitle: (lang === 'sr' ? preset.nameSr : preset.nameEn).toUpperCase(),
       plaqueSubtitle: preset.subtitle,
-    }));
-    // Wait briefly for Leaflet animation to settle and update boundsRef
-    window.setTimeout(() => {
-      void generateFromArea(preset.mode, boundsRef.current);
-    }, 520);
+    };
+    setSettings(nextSettings);
+    prevSignatureRef.current = JSON.stringify({
+      frameSizeId: nextSettings.frameSizeId,
+      customPlatesX: nextSettings.customPlatesX,
+      customPlatesY: nextSettings.customPlatesY,
+      layers: nextSettings.layers,
+      waterCutout: nextSettings.waterCutout,
+      baseThicknessMm: nextSettings.baseThicknessMm,
+      maxReliefHeightMm: nextSettings.maxReliefHeightMm,
+      exaggeration: nextSettings.exaggeration,
+      smoothing: nextSettings.smoothing,
+      buildingScale: nextSettings.buildingScale,
+      markers: nextSettings.markers,
+    });
   };
 
   const handlePlacePicked = (title: string, subtitle: string) => {
@@ -246,85 +358,42 @@ export default function App() {
     }));
   };
 
-  const filePrefix = `${slugifyFilename(settings.plaqueTitle)}-${frame.innerWidthMm}x${frame.innerHeightMm}mm`;
-
-  const handleExportStl = () => {
-    const geoms =
-      settings.mode === 'terrain'
-        ? terrainResult
-          ? [terrainResult.geometry]
-          : []
-        : cityResult
-          ? cityResult.allExportGeometries
-          : [];
-    if (geoms.length === 0) return;
-
-    const stlBuffer = buildBinaryStl(
-      geoms,
-      `zmi_radionica ${settings.mode} ${frame.innerWidthMm}x${frame.innerHeightMm}mm`
-    );
-    downloadBlob(
-      new Blob([stlBuffer], { type: 'application/sla' }),
-      `${filePrefix}-${settings.mode}.stl`
-    );
+  const handleOpenAuth = (mode: 'login' | 'register') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
   };
 
-  const handleExportHeightmap = () => {
-    if (settings.mode === 'terrain' && terrainResult) {
-      const pngBlob = encode16BitGrayscalePng(
-        terrainResult.normalizedHeights,
-        terrainResult.width,
-        terrainResult.height
-      );
-      downloadBlob(pngBlob, `${filePrefix}-cnc-16bit-heightmap.png`);
-    } else if (settings.mode === 'city' && cityData) {
-      const aspect = frame.innerWidthMm / frame.innerHeightMm;
-      const w = aspect >= 1 ? 1024 : Math.round(1024 * aspect);
-      const h = aspect >= 1 ? Math.round(1024 / aspect) : 1024;
-      const heights = rasterizeCityHeightmap(cityData, w, h);
-      const pngBlob = encode16BitGrayscalePng(heights, w, h);
-      downloadBlob(pngBlob, `${filePrefix}-city-cnc-16bit-heightmap.png`);
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } catch {
+      // Clear local session state regardless
     }
-  };
-
-  const handleExportSvg = () => {
-    if (settings.mode === 'terrain' && terrainResult) {
-      const svg = buildTerrainContourSvg(
-        terrainResult.normalizedHeights,
-        terrainResult.width,
-        terrainResult.height,
-        frame,
-        settings
-      );
-      downloadBlob(
-        new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
-        `${filePrefix}-contours-${settings.contourLayers}layers.svg`
-      );
-    } else if (settings.mode === 'city' && cityData) {
-      const svg = buildCityLayeredSvg(cityData, frame, settings);
-      downloadBlob(
-        new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
-        `${filePrefix}-city-layers.svg`
-      );
-    }
-  };
-
-  const handleExportSpec = () => {
-    const json = buildWorkshopJobSpec({
-      bounds,
-      frame,
-      wood,
-      material,
-      settings,
-      priceRsd: totalPriceRsd,
-    });
-    downloadBlob(
-      new Blob([json], { type: 'application/json;charset=utf-8' }),
-      `${filePrefix}-workshop-job.json`
-    );
+    setAuthUser(null);
   };
 
   const handleAddToOrder = () => {
+    const mapConfig = {
+      bounds: lastGeneratedBoundsRef.current,
+      mode: settings.mode,
+      frameSizeId: settings.frameSizeId,
+      woodFinishId: settings.woodFinishId,
+      reliefMaterialId: settings.reliefMaterialId,
+      baseThicknessMm: settings.baseThicknessMm,
+      maxReliefHeightMm: settings.maxReliefHeightMm,
+      exaggeration: settings.exaggeration,
+      smoothing: settings.smoothing,
+      buildingScale: settings.buildingScale,
+      plaqueTitle: settings.plaqueTitle,
+      plaqueSubtitle: settings.plaqueSubtitle,
+      layers: settings.layers,
+      colorStyle: settings.colorStyle,
+      waterCutout: settings.waterCutout,
+      markers: settings.markers,
+      customPlatesX: settings.customPlatesX,
+      customPlatesY: settings.customPlatesY,
+      markerMount: settings.markerMount,
+    };
     const item: OrderItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
@@ -334,16 +403,75 @@ export default function App() {
       frameSizeLabel: lang === 'sr' ? frame.labelSr : frame.labelEn,
       woodFinishLabel: lang === 'sr' ? wood.nameSr : wood.nameEn,
       materialLabel: lang === 'sr' ? material.nameSr : material.nameEn,
-      bounds,
+      bounds: lastGeneratedBoundsRef.current,
       priceRsd: totalPriceRsd,
       dimensionsMm: `${frame.innerWidthMm}×${frame.innerHeightMm} mm (ram ${frame.outerWidthMm}×${frame.outerHeightMm} mm)`,
+      mapConfig,
     };
     setOrders((prev) => [item, ...prev]);
   };
 
-  const modelReady =
-    (settings.mode === 'terrain' && Boolean(terrainResult)) ||
-    (settings.mode === 'city' && Boolean(cityResult));
+  const handleToggleView = (view: 'store' | 'admin') => {
+    setActiveView(view);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({}, '', view === 'admin' ? '/admin' : '/');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const buildCurrentMapPayload = () => ({
+    bounds: lastGeneratedBoundsRef.current,
+    mode: settings.mode,
+    frameSizeId: settings.frameSizeId,
+    woodFinishId: settings.woodFinishId,
+    reliefMaterialId: settings.reliefMaterialId,
+    baseThicknessMm: settings.baseThicknessMm,
+    maxReliefHeightMm: settings.maxReliefHeightMm,
+    exaggeration: settings.exaggeration,
+    smoothing: settings.smoothing,
+    buildingScale: settings.buildingScale,
+    plaqueTitle: settings.plaqueTitle,
+    plaqueSubtitle: settings.plaqueSubtitle,
+    layers: settings.layers,
+    colorStyle: settings.colorStyle,
+    waterCutout: settings.waterCutout,
+    markers: settings.markers,
+    customPlatesX: settings.customPlatesX,
+    customPlatesY: settings.customPlatesY,
+    markerMount: settings.markerMount,
+  });
+
+  const handleQuickAdminExport = async (
+    format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
+  ) => {
+    setExportingFormat(format);
+    setPreviewError(null);
+    try {
+      await downloadAdminExportApi(buildCurrentMapPayload(), format);
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : t.previewErrGeneric);
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
+  const handleCheckPrintability = async () => {
+    setCheckingPrintability(true);
+    setPreviewError(null);
+    try {
+      const report = await checkAdminPrintabilityApi(buildCurrentMapPayload());
+      setPrintabilityReport(report);
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : t.previewErrGeneric);
+    } finally {
+      setCheckingPrintability(false);
+    }
+  };
+
+  const canAdminExport =
+    authUser?.role === 'ADMIN' || authUser?.role === 'OPERATOR';
+
+  const summaryLine = `${lang === 'sr' ? frame.labelSr : frame.labelEn} · ${lang === 'sr' ? wood.nameSr : wood.nameEn} · ${lang === 'sr' ? material.nameSr : material.nameEn}`;
 
   return (
     <div className="app-shell">
@@ -352,13 +480,32 @@ export default function App() {
         currency={currency}
         t={t}
         orderCount={orders.length}
+        user={authUser}
+        activeView={activeView}
+        onToggleView={handleToggleView}
         onToggleLang={() => setLang((l) => (l === 'sr' ? 'en' : 'sr'))}
         onToggleCurrency={() =>
           setCurrency((c) => (c === 'RSD' ? 'EUR' : 'RSD'))
         }
         onOpenDrawer={() => setDrawerOpen(true)}
+        onOpenAuth={handleOpenAuth}
+        onLogout={() => {
+          setActiveView('store');
+          void handleLogout();
+        }}
       />
 
+      {activeView === 'admin' ? (
+        <main>
+          <AdminPortal
+            t={t}
+            currency={currency}
+            user={authUser}
+            onBackToStudio={() => handleToggleView('store')}
+            onOpenAuth={handleOpenAuth}
+          />
+        </main>
+      ) : (
       <main>
         <HeroBanner t={t} />
 
@@ -370,67 +517,106 @@ export default function App() {
               <p>{t.studioDesc}</p>
             </div>
 
-            <div className="studio-layout">
-              <div className="studio-left-col">
-                <MapSelector
-                  lang={lang}
-                  t={t}
-                  mode={settings.mode}
-                  frame={frame}
-                  isGenerating={isGenerating}
-                  onBoundsChange={handleBoundsChange}
-                  onSelectPreset={handleSelectPreset}
-                  onPlacePicked={handlePlacePicked}
-                  onGenerate={() => void generateFromArea()}
-                />
-
-                <Preview3D
-                  t={t}
-                  frame={frame}
-                  wood={wood}
-                  material={material}
-                  settings={settings}
-                  terrainResult={terrainResult}
-                  cityResult={cityResult}
-                  stats={stats}
-                  isFallback={isFallback}
-                  onToggleFrame={() =>
-                    updateSettings({ showFrame: !settings.showFrame })
-                  }
-                  onToggleWireframe={() =>
-                    updateSettings({ wireframe: !settings.wireframe })
-                  }
-                />
+            {authLoading ? (
+              <div className="panel-card studio-loading-card">
+                <span>{t.authSubmitting}</span>
               </div>
+            ) : !authUser ? (
+              <GuestStudioGate
+                lang={lang}
+                currency={currency}
+                t={t}
+                onOpenAuth={handleOpenAuth}
+              />
+            ) : (
+              <>
+                <div className="studio-layout">
+                  <div className="studio-left-col">
+                    <MapSelector
+                      lang={lang}
+                      t={t}
+                      mode={settings.mode}
+                      enforceCityLimit={settings.layers.buildings}
+                      frame={frame}
+                      isGenerating={isGenerating}
+                      markers={settings.markers}
+                      onMarkersChange={(nextMarkers) =>
+                        updateSettings({ markers: nextMarkers })
+                      }
+                      onBoundsChange={handleBoundsChange}
+                      onSelectPreset={handleSelectPreset}
+                      onPlacePicked={handlePlacePicked}
+                      onGenerate={() => void requestPreview()}
+                    />
 
-              <div className="studio-right-col">
-                <ConfigPanel
-                  lang={lang}
+                    <Preview3D
+                      t={t}
+                      frame={frame}
+                      wood={wood}
+                      material={material}
+                      settings={settings}
+                      previewModel={previewModel}
+                      isLoading={isGenerating}
+                      errorMessage={previewError}
+                      canAdminExport={canAdminExport}
+                      exportingFormat={exportingFormat}
+                      checkingPrintability={checkingPrintability}
+                      printabilityReport={printabilityReport}
+                      onAdminExport={(fmt) => void handleQuickAdminExport(fmt)}
+                      onToggleMarkerMount={() =>
+                        updateSettings({
+                          markerMount:
+                            (settings.markerMount ?? 'socket') === 'socket'
+                              ? 'raised'
+                              : 'socket',
+                        })
+                      }
+                      onCheckPrintability={() => void handleCheckPrintability()}
+                      onToggleFrame={() =>
+                        updateSettings({ showFrame: !settings.showFrame })
+                      }
+                      onToggleWireframe={() =>
+                        updateSettings({ wireframe: !settings.wireframe })
+                      }
+                      onToggleColorStyle={() =>
+                        updateSettings({
+                          colorStyle:
+                            settings.colorStyle === 'natural'
+                              ? 'material'
+                              : 'natural',
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="studio-right-col">
+                    <ConfigPanel
+                      lang={lang}
+                      currency={currency}
+                      t={t}
+                      settings={settings}
+                      onChange={updateSettings}
+                      onToggleLayer={handleToggleLayer}
+                    />
+                  </div>
+                </div>
+
+                <OrderSummaryBar
+                  t={t}
                   currency={currency}
-                  t={t}
-                  settings={settings}
-                  onChange={updateSettings}
-                  onModeChange={handleModeChange}
+                  priceRsd={totalPriceRsd}
+                  summaryLine={summaryLine}
+                  disabled={isGenerating}
+                  onAddToOrder={handleAddToOrder}
                 />
-              </div>
-            </div>
-
-            <ExportPanel
-              t={t}
-              currency={currency}
-              priceRsd={totalPriceRsd}
-              disabled={!modelReady || isGenerating}
-              onExportStl={handleExportStl}
-              onExportHeightmap={handleExportHeightmap}
-              onExportSvg={handleExportSvg}
-              onExportSpec={handleExportSpec}
-              onAddToOrder={handleAddToOrder}
-            />
+              </>
+            )}
           </div>
         </section>
 
         <WorkshopShowcase lang={lang} t={t} />
       </main>
+      )}
 
       <footer className="site-footer">
         <div className="container footer-inner">
@@ -442,15 +628,28 @@ export default function App() {
         </div>
       </footer>
 
+      <AuthModal
+        open={authModalOpen}
+        initialMode={authModalMode}
+        t={t}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={(user) => {
+          setAuthUser(user);
+          setPreviewError(null);
+        }}
+      />
+
       <OrderDrawer
         open={drawerOpen}
         t={t}
         currency={currency}
+        user={authUser}
         items={orders}
         onClose={() => setDrawerOpen(false)}
         onRemove={(id) =>
           setOrders((prev) => prev.filter((item) => item.id !== id))
         }
+        onOrderCreated={() => setOrders([])}
       />
     </div>
   );

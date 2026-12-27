@@ -3,21 +3,26 @@ import {
   Building2,
   ChevronDown,
   ChevronUp,
+  Droplets,
   Mountain,
+  Palette,
+  Route,
   Sliders,
+  Trees,
   Wrench,
 } from 'lucide-react';
 import {
   Currency,
   FabricationSettings,
   Language,
-  MapMode,
+  MapLayers,
 } from '../types/map';
 import { Dictionary, formatPrice } from '../i18n/translations';
 import {
   FRAME_SIZES,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
+  resolveFrameSize,
 } from '../data/catalog';
 
 interface ConfigPanelProps {
@@ -26,7 +31,7 @@ interface ConfigPanelProps {
   t: Dictionary;
   settings: FabricationSettings;
   onChange: (patch: Partial<FabricationSettings>) => void;
-  onModeChange: (mode: MapMode) => void;
+  onToggleLayer: (key: keyof MapLayers) => void;
 }
 
 export function ConfigPanel({
@@ -35,9 +40,9 @@ export function ConfigPanel({
   t,
   settings,
   onChange,
-  onModeChange,
+  onToggleLayer,
 }: ConfigPanelProps) {
-  const [makerOpen, setMakerOpen] = useState(true);
+  const [makerOpen, setMakerOpen] = useState(false);
 
   return (
     <div className="panel-card config-panel">
@@ -48,31 +53,86 @@ export function ConfigPanel({
         </h3>
       </div>
 
-      {/* Mode Selector: Terrain vs City */}
+      {/* Option A: Unified Map Layers */}
       <div className="field-block">
-        <label className="field-label">{t.modeLabel}</label>
-        <div className="mode-grid">
+        <label className="field-label">{t.layersLabel}</label>
+        <div className="layer-chips">
           <button
             type="button"
-            className={`mode-btn ${settings.mode === 'terrain' ? 'active' : ''}`}
-            onClick={() => onModeChange('terrain')}
+            className={`layer-chip ${settings.layers.elevation ? 'active' : ''}`}
+            onClick={() => onToggleLayer('elevation')}
           >
-            <Mountain size={18} />
-            <div>
-              <strong>{t.modeTerrain}</strong>
-              <span>{t.modeTerrainDesc}</span>
-            </div>
+            <Mountain size={14} />
+            <span>{t.layerElevation}</span>
           </button>
           <button
             type="button"
-            className={`mode-btn ${settings.mode === 'city' ? 'active' : ''}`}
-            onClick={() => onModeChange('city')}
+            className={`layer-chip ${settings.layers.water ? 'active' : ''}`}
+            onClick={() => onToggleLayer('water')}
           >
-            <Building2 size={18} />
-            <div>
-              <strong>{t.modeCity}</strong>
-              <span>{t.modeCityDesc}</span>
-            </div>
+            <Droplets size={14} />
+            <span>{t.layerWater}</span>
+          </button>
+          <button
+            type="button"
+            className={`layer-chip ${settings.layers.greenery ? 'active' : ''}`}
+            onClick={() => onToggleLayer('greenery')}
+          >
+            <Trees size={14} />
+            <span>{t.layerGreenery}</span>
+          </button>
+          <button
+            type="button"
+            className={`layer-chip ${settings.layers.roads ? 'active' : ''}`}
+            onClick={() => onToggleLayer('roads')}
+          >
+            <Route size={14} />
+            <span>{t.layerRoads}</span>
+          </button>
+          <button
+            type="button"
+            className={`layer-chip ${settings.layers.buildings ? 'active' : ''}`}
+            onClick={() => onToggleLayer('buildings')}
+          >
+            <Building2 size={14} />
+            <span>{t.layerBuildings}</span>
+          </button>
+        </div>
+
+        {settings.layers.water && (
+          <div className="cutout-toggle-row">
+            <label className="cutout-toggle-label">
+              <input
+                type="checkbox"
+                checked={settings.waterCutout}
+                onChange={(e) => onChange({ waterCutout: e.target.checked })}
+              />
+              <span>{t.waterCutoutLabel}</span>
+            </label>
+            <p className="cutout-hint">{t.waterCutoutHint}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Preview Coloring Mode (SIG-004) */}
+      <div className="field-block">
+        <label className="field-label">{t.colorStyleLabel}</label>
+        <div className="color-style-row">
+          <button
+            type="button"
+            className={`mode-btn ${settings.colorStyle === 'natural' ? 'active' : ''}`}
+            onClick={() => onChange({ colorStyle: 'natural' })}
+          >
+            <Palette size={16} />
+            <strong>{t.colorStyleNatural}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${settings.colorStyle === 'material' ? 'active' : ''}`}
+            onClick={() => onChange({ colorStyle: 'material' })}
+          >
+            <Sliders size={16} />
+            <strong>{t.colorStyleMaterial}</strong>
           </button>
         </div>
       </div>
@@ -81,21 +141,89 @@ export function ConfigPanel({
       <div className="field-block">
         <label className="field-label">{t.frameSizeLabel}</label>
         <div className="size-grid">
-          {FRAME_SIZES.map((fs) => (
-            <button
-              key={fs.id}
-              type="button"
-              className={`size-btn ${settings.frameSizeId === fs.id ? 'active' : ''}`}
-              onClick={() => onChange({ frameSizeId: fs.id })}
-            >
-              <strong>{lang === 'sr' ? fs.labelSr : fs.labelEn}</strong>
-              <span className="size-meta">
-                {fs.innerWidthMm}×{fs.innerHeightMm} mm ·{' '}
-                {formatPrice(fs.priceRsd, currency)}
-              </span>
-            </button>
-          ))}
+          {FRAME_SIZES.map((rawFs) => {
+            const fs =
+              rawFs.id === 'custom'
+                ? resolveFrameSize(
+                    'custom',
+                    settings.customPlatesX,
+                    settings.customPlatesY
+                  )
+                : rawFs;
+            return (
+              <button
+                key={fs.id}
+                type="button"
+                className={`size-btn ${settings.frameSizeId === fs.id ? 'active' : ''}`}
+                onClick={() => onChange({ frameSizeId: fs.id })}
+              >
+                <strong>{lang === 'sr' ? fs.labelSr : fs.labelEn}</strong>
+                <span className="size-meta">
+                  {fs.innerWidthMm}×{fs.innerHeightMm} mm ·{' '}
+                  {formatPrice(fs.priceRsd, currency)}
+                </span>
+              </button>
+            );
+          })}
         </div>
+
+        {settings.frameSizeId === 'custom' && (() => {
+          const cf = resolveFrameSize(
+            'custom',
+            settings.customPlatesX,
+            settings.customPlatesY
+          );
+          const cols = cf.platesX ?? 3;
+          const rows = cf.platesY ?? 2;
+          return (
+            <div className="custom-plates-box">
+              <div className="custom-plates-controls">
+                <label>
+                  <span>{t.customPlatesCols}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={cols}
+                    onChange={(e) =>
+                      onChange({
+                        customPlatesX: Math.max(
+                          1,
+                          Math.min(8, Number(e.target.value) || 1)
+                        ),
+                      })
+                    }
+                  />
+                </label>
+                <span className="custom-plates-x">×</span>
+                <label>
+                  <span>{t.customPlatesRows}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={rows}
+                    onChange={(e) =>
+                      onChange({
+                        customPlatesY: Math.max(
+                          1,
+                          Math.min(8, Number(e.target.value) || 1)
+                        ),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <p className="custom-plates-summary">
+                {cols * rows}× X2D (240 mm) · {t.customPlatesInsert}:{' '}
+                {cf.innerWidthMm / 10}×{cf.innerHeightMm / 10} cm ·{' '}
+                {t.customPlatesOuter}: {cf.outerWidthMm / 10}×
+                {cf.outerHeightMm / 10} cm ·{' '}
+                <strong>{formatPrice(cf.priceRsd, currency)}</strong>
+              </p>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Wood Species */}
@@ -170,7 +298,7 @@ export function ConfigPanel({
         </div>
       </div>
 
-      {/* Maker / Workshop Fabrication Sliders */}
+      {/* Optional Relief Parameters (collapsed by default; clamped to backend Zod bounds) */}
       <div className="maker-accordion">
         <button
           type="button"
@@ -193,8 +321,8 @@ export function ConfigPanel({
               </div>
               <input
                 type="range"
-                min={1.5}
-                max={8}
+                min={2}
+                max={10}
                 step={0.5}
                 value={settings.baseThicknessMm}
                 onChange={(e) =>
@@ -211,7 +339,7 @@ export function ConfigPanel({
               <input
                 type="range"
                 min={6}
-                max={32}
+                max={30}
                 step={1}
                 value={settings.maxReliefHeightMm}
                 onChange={(e) =>
@@ -220,7 +348,7 @@ export function ConfigPanel({
               />
             </div>
 
-            {settings.mode === 'terrain' ? (
+            {settings.layers.elevation && (
               <>
                 <div className="slider-row">
                   <div className="slider-head">
@@ -230,7 +358,7 @@ export function ConfigPanel({
                   <input
                     type="range"
                     min={1}
-                    max={4.5}
+                    max={4}
                     step={0.1}
                     value={settings.exaggeration}
                     onChange={(e) =>
@@ -255,42 +383,10 @@ export function ConfigPanel({
                     }
                   />
                 </div>
-
-                <div className="slider-row">
-                  <div className="slider-head">
-                    <label>{t.meshResolution}</label>
-                    <span>{settings.resolution} px</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={90}
-                    max={220}
-                    step={10}
-                    value={settings.resolution}
-                    onChange={(e) =>
-                      onChange({ resolution: parseInt(e.target.value, 10) })
-                    }
-                  />
-                </div>
-
-                <div className="slider-row">
-                  <div className="slider-head">
-                    <label>{t.contourLayers}</label>
-                    <span>{settings.contourLayers}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={5}
-                    max={20}
-                    step={1}
-                    value={settings.contourLayers}
-                    onChange={(e) =>
-                      onChange({ contourLayers: parseInt(e.target.value, 10) })
-                    }
-                  />
-                </div>
               </>
-            ) : (
+            )}
+
+            {settings.layers.buildings && (
               <div className="slider-row">
                 <div className="slider-head">
                   <label>{t.buildingHeight}</label>

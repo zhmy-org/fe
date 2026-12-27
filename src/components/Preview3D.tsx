@@ -1,16 +1,28 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Box, Eye, Grid3x3, RotateCcw, AlertTriangle } from 'lucide-react';
+import {
+  AlertTriangle,
+  Box,
+  CheckCircle2,
+  Download,
+  Eye,
+  Grid3x3,
+  Loader2,
+  Palette,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react';
 import {
   FabricationSettings,
   FrameSize,
-  GeneratedModelStats,
+  PrintabilityReport,
   ReliefMaterial,
   WoodFinish,
 } from '../types/map';
 import { Dictionary } from '../i18n/translations';
-import { CityBuildResult, TerrainBuildResult } from '../engine/meshBuilder';
+import { DecodedPreviewModel } from '../services/previewDecoder';
+import { getMarkerSocketSpec } from '../data/catalog';
 
 interface Preview3DProps {
   t: Dictionary;
@@ -18,12 +30,19 @@ interface Preview3DProps {
   wood: WoodFinish;
   material: ReliefMaterial;
   settings: FabricationSettings;
-  terrainResult: TerrainBuildResult | null;
-  cityResult: CityBuildResult | null;
-  stats: GeneratedModelStats | null;
-  isFallback: boolean;
+  previewModel: DecodedPreviewModel | null;
+  isLoading: boolean;
+  errorMessage: string | null;
+  canAdminExport?: boolean;
+  exportingFormat?: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null;
+  checkingPrintability?: boolean;
+  printabilityReport?: PrintabilityReport | null;
+  onAdminExport?: (format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
+  onToggleMarkerMount?: () => void;
+  onCheckPrintability?: () => void;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
+  onToggleColorStyle: () => void;
 }
 
 function createWoodTexture(baseHex: string, grainHex: string): THREE.CanvasTexture {
@@ -35,7 +54,6 @@ function createWoodTexture(baseHex: string, grainHex: string): THREE.CanvasTextu
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle organic wood grain streaks
     ctx.strokeStyle = grainHex;
     for (let i = 0; i < 42; i++) {
       ctx.globalAlpha = 0.08 + (i % 5) * 0.035;
@@ -70,7 +88,6 @@ function createPlaqueTexture(
     ctx.fillStyle = woodHex;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Determine contrast text color
     const c = new THREE.Color(woodHex);
     const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
     const ink = lum < 0.28 ? '#ede4d5' : '#261a10';
@@ -80,11 +97,16 @@ function createPlaqueTexture(
     ctx.textBaseline = 'middle';
 
     ctx.font = '600 46px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText((title || 'ŽMI RADIONICA').slice(0, 32).toUpperCase(), 512, 62);
+    ctx.fillText(
+      (title || 'ŽMI RADIONICA').slice(0, 42).toUpperCase(),
+      512,
+      62,
+      940
+    );
 
     ctx.globalAlpha = 0.78;
     ctx.font = '500 24px "JetBrains Mono", monospace';
-    ctx.fillText((subtitle || '').slice(0, 48), 512, 114);
+    ctx.fillText((subtitle || '').slice(0, 56), 512, 114, 940);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -97,20 +119,27 @@ export function Preview3D({
   wood,
   material,
   settings,
-  terrainResult,
-  cityResult,
-  stats,
-  isFallback,
+  previewModel,
+  isLoading,
+  errorMessage,
+  canAdminExport = false,
+  exportingFormat = null,
+  checkingPrintability = false,
+  printabilityReport = null,
+  onAdminExport,
+  onToggleMarkerMount,
+  onCheckPrintability,
   onToggleFrame,
   onToggleWireframe,
+  onToggleColorStyle,
 }: Preview3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const modelRootRef = useRef<THREE.Group | null>(null);
+  const requestRenderRef = useRef<() => void>(() => undefined);
 
-  // Initialize Three.js renderer + lighting once
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -142,7 +171,6 @@ export function Preview3D({
     controls.maxDistance = 11;
     controls.maxPolarAngle = Math.PI / 2.02;
 
-    // Warm workshop lighting
     const hemi = new THREE.HemisphereLight('#fffdf8', '#c6b49c', 0.85);
     scene.add(hemi);
 
@@ -152,19 +180,19 @@ export function Preview3D({
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 20;
-    const d = 4.2;
+    const d = 3.2;
     keyLight.shadow.camera.left = -d;
     keyLight.shadow.camera.right = d;
     keyLight.shadow.camera.top = d;
     keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0008;
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
 
     const rimLight = new THREE.DirectionalLight('#d8e6ef', 0.45);
     rimLight.position.set(-4.5, 3.2, -3.5);
     scene.add(rimLight);
 
-    // Subtle matte table shadow catcher
     const tablePlane = new THREE.Mesh(
       new THREE.PlaneGeometry(24, 24),
       new THREE.ShadowMaterial({ opacity: 0.14 })
@@ -182,6 +210,49 @@ export function Preview3D({
     controlsRef.current = controls;
     modelRootRef.current = modelRoot;
 
+    // Smooth on-demand rendering (SIG-034): at most ONE rAF queued at a time;
+    // runs continuously during interaction/damping and stops completely when settled.
+    let rafId = 0;
+    let isDisposed = false;
+    let isInteracting = false;
+    let isUpdatingControls = false;
+
+    const scheduleFrame = () => {
+      if (isDisposed || rafId !== 0) return;
+      rafId = requestAnimationFrame(renderFrame);
+    };
+
+    const renderFrame = () => {
+      rafId = 0;
+      if (isDisposed) return;
+      isUpdatingControls = true;
+      const moved = controls.update();
+      isUpdatingControls = false;
+      renderer.render(scene, camera);
+      if (isInteracting || moved) {
+        scheduleFrame();
+      }
+    };
+
+    requestRenderRef.current = scheduleFrame;
+
+    const handleControlStart = () => {
+      isInteracting = true;
+      scheduleFrame();
+    };
+    const handleControlEnd = () => {
+      isInteracting = false;
+      scheduleFrame();
+    };
+    const handleControlChange = () => {
+      if (!isUpdatingControls) {
+        scheduleFrame();
+      }
+    };
+    controls.addEventListener('start', handleControlStart);
+    controls.addEventListener('end', handleControlEnd);
+    controls.addEventListener('change', handleControlChange);
+
     const resizeObserver = new ResizeObserver(() => {
       if (!container) return;
       const w = container.clientWidth;
@@ -189,19 +260,20 @@ export function Preview3D({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      scheduleFrame();
     });
     resizeObserver.observe(container);
 
-    let animId = 0;
-    const tick = () => {
-      animId = requestAnimationFrame(tick);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    tick();
+    // Initial frame
+    scheduleFrame();
 
     return () => {
-      cancelAnimationFrame(animId);
+      isDisposed = true;
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+      requestRenderRef.current = () => undefined;
+      controls.removeEventListener('start', handleControlStart);
+      controls.removeEventListener('end', handleControlEnd);
+      controls.removeEventListener('change', handleControlChange);
       resizeObserver.disconnect();
       controls.dispose();
       renderer.dispose();
@@ -211,7 +283,6 @@ export function Preview3D({
     };
   }, []);
 
-  // Rebuild 3D meshes + solid wood frame whenever geometry/materials/settings change
   useEffect(() => {
     const root = modelRootRef.current;
     if (!root) return;
@@ -224,64 +295,80 @@ export function Preview3D({
       root.remove(root.children[0]);
     }
 
-    // Scale 100mm -> 1.0 Three.js world unit, rotate Z-up millimeter geometry to Y-up table view
     const SCALE = 0.01;
     const zUpGroup = new THREE.Group();
     zUpGroup.scale.set(SCALE, SCALE, SCALE);
     zUpGroup.rotation.x = -Math.PI / 2;
     root.add(zUpGroup);
 
-    // 1. Add Map Relief (Terrain or City)
-    if (settings.mode === 'terrain' && terrainResult) {
-      const reliefMat = new THREE.MeshStandardMaterial({
-        color: material.hex,
-        roughness: material.roughness,
-        metalness: 0.03,
-        wireframe: settings.wireframe,
-      });
-      disposableMaterials.push(reliefMat);
+    const longestMm = Math.max(frame.innerWidthMm, frame.innerHeightMm);
 
-      const mesh = new THREE.Mesh(terrainResult.geometry, reliefMat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      zUpGroup.add(mesh);
-    } else if (settings.mode === 'city' && cityResult) {
+    // 1. Decoded Tier 1 open-shell preview scaled to fit flush inside the solid wood frame
+    if (previewModel) {
+      const isNatural = settings.colorStyle === 'natural';
+      const hasVertColors = Boolean(previewModel.baseGeometry.getAttribute('color'));
+      const useVertColors = isNatural && hasVertColors;
+
       const baseMat = new THREE.MeshStandardMaterial({
-        color: material.hex,
+        color: useVertColors ? '#ffffff' : material.hex,
+        vertexColors: useVertColors,
         roughness: material.roughness,
         metalness: 0.03,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       const waterMat = new THREE.MeshStandardMaterial({
-        color: material.waterHex,
-        roughness: 0.38,
-        metalness: 0.08,
+        color: isNatural ? '#2a7ab8' : material.waterHex,
+        roughness: isNatural ? 0.16 : 0.38,
+        metalness: isNatural ? 0.15 : 0.08,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       const parkMat = new THREE.MeshStandardMaterial({
-        color: material.parkHex,
+        color: isNatural ? '#5a8f54' : material.parkHex,
         roughness: 0.85,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       const roadMat = new THREE.MeshStandardMaterial({
-        color: material.roadHex,
-        roughness: 0.72,
+        color: isNatural ? '#5e646c' : material.roadHex,
+        roughness: 0.74,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       const bldgMat = new THREE.MeshStandardMaterial({
-        color: material.hex,
+        color: isNatural ? '#9ea4ac' : material.hex,
         roughness: Math.max(0.45, material.roughness - 0.12),
         metalness: 0.04,
         wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
-      disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat);
+      const markerMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.3,
+        metalness: 0.1,
+        wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
+      });
+      disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat, markerMat);
+
+      const previewGroup = new THREE.Group();
+      previewGroup.scale.set(longestMm, longestMm, longestMm);
 
       const parts: Array<[THREE.BufferGeometry, THREE.Material]> = [
-        [cityResult.baseGeometry, baseMat],
-        [cityResult.waterGeometry, waterMat],
-        [cityResult.parksGeometry, parkMat],
-        [cityResult.roadsGeometry, roadMat],
-        [cityResult.buildingsGeometry, bldgMat],
+        [previewModel.baseGeometry, baseMat],
+        [previewModel.parksGeometry, parkMat],
+        [previewModel.waterGeometry, waterMat],
+        [previewModel.roadsGeometry, roadMat],
+        [previewModel.buildingsGeometry, bldgMat],
+        [previewModel.markersGeometry, markerMat],
       ];
 
       for (const [geom, mat] of parts) {
@@ -290,11 +377,32 @@ export function Preview3D({
         const m = new THREE.Mesh(geom, mat);
         m.castShadow = true;
         m.receiveShadow = true;
-        zUpGroup.add(m);
+        previewGroup.add(m);
+      }
+      zUpGroup.add(previewGroup);
+
+      // Glossy blue backing sheet sitting beneath water cutout through-holes
+      if (previewModel.hasWaterCutout) {
+        const glossyGeom = new THREE.PlaneGeometry(
+          frame.innerWidthMm - 0.4,
+          frame.innerHeightMm - 0.4
+        );
+        const lipZ = Math.max(0.3, settings.baseThicknessMm * 0.12);
+        glossyGeom.translate(0, 0, Math.max(0.08, lipZ - 0.04));
+        const glossyMat = new THREE.MeshStandardMaterial({
+          color: '#1767a3',
+          roughness: 0.08,
+          metalness: 0.25,
+        });
+        disposableGeometries.push(glossyGeom);
+        disposableMaterials.push(glossyMat);
+        const glossySheet = new THREE.Mesh(glossyGeom, glossyMat);
+        glossySheet.receiveShadow = true;
+        zUpGroup.add(glossySheet);
       }
     }
 
-    // 2. Handcrafted Solid Wood Frame around the map insert
+    // 2. Handcrafted Solid Wood Frame around the preview
     if (settings.showFrame) {
       const woodTex = createWoodTexture(wood.hex, wood.grainHex);
       disposableTextures.push(woodTex);
@@ -309,10 +417,12 @@ export function Preview3D({
       const iw = frame.innerWidthMm;
       const ih = frame.innerHeightMm;
       const b = frame.borderMm;
-      const depth = Math.max(frame.depthMm, settings.baseThicknessMm + settings.maxReliefHeightMm + 4);
-      const bottomRailExtra = 18; // Extra lower rail height for engraved plaque
+      const depth = Math.max(
+        frame.depthMm,
+        settings.baseThicknessMm + settings.maxReliefHeightMm + 4
+      );
+      const bottomRailExtra = 18;
 
-      // Backing MDF board under map
       const backingGeom = new THREE.BoxGeometry(
         iw + b * 1.4,
         ih + b * 1.4 + bottomRailExtra,
@@ -324,7 +434,6 @@ export function Preview3D({
       backingMesh.receiveShadow = true;
       zUpGroup.add(backingMesh);
 
-      // Top rail
       const topGeom = new THREE.BoxGeometry(iw + b * 2, b, depth);
       topGeom.translate(0, ih / 2 + b / 2, depth / 2 - 2);
       disposableGeometries.push(topGeom);
@@ -333,7 +442,6 @@ export function Preview3D({
       topMesh.receiveShadow = true;
       zUpGroup.add(topMesh);
 
-      // Bottom rail (wider to hold the engraved plaque nicely)
       const bottomRailH = b + bottomRailExtra;
       const botGeom = new THREE.BoxGeometry(iw + b * 2, bottomRailH, depth);
       botGeom.translate(0, -(ih / 2 + bottomRailH / 2), depth / 2 - 2);
@@ -343,7 +451,6 @@ export function Preview3D({
       botMesh.receiveShadow = true;
       zUpGroup.add(botMesh);
 
-      // Left rail
       const leftGeom = new THREE.BoxGeometry(b, ih, depth);
       leftGeom.translate(-(iw / 2 + b / 2), 0, depth / 2 - 2);
       disposableGeometries.push(leftGeom);
@@ -352,7 +459,6 @@ export function Preview3D({
       leftMesh.receiveShadow = true;
       zUpGroup.add(leftMesh);
 
-      // Right rail
       const rightGeom = new THREE.BoxGeometry(b, ih, depth);
       rightGeom.translate(iw / 2 + b / 2, 0, depth / 2 - 2);
       disposableGeometries.push(rightGeom);
@@ -361,7 +467,6 @@ export function Preview3D({
       rightMesh.receiveShadow = true;
       zUpGroup.add(rightMesh);
 
-      // Engraved Plaque Face on top of bottom wooden rail
       const plaqueTex = createPlaqueTexture(
         settings.plaqueTitle,
         settings.plaqueSubtitle,
@@ -381,12 +486,14 @@ export function Preview3D({
       zUpGroup.add(plaqueMesh);
     }
 
+    requestRenderRef.current();
+
     return () => {
       disposableMaterials.forEach((m) => m.dispose());
       disposableTextures.forEach((tx) => tx.dispose());
       disposableGeometries.forEach((g) => g.dispose());
     };
-  }, [frame, wood, material, settings, terrainResult, cityResult]);
+  }, [frame, wood, material, settings, previewModel]);
 
   const resetCamera = () => {
     const cam = cameraRef.current;
@@ -396,7 +503,10 @@ export function Preview3D({
     cam.position.set(0, dist * 0.9, dist * 1.05);
     ctrl.target.set(0, 0, 0);
     ctrl.update();
+    requestRenderRef.current();
   };
+
+  const stats = previewModel?.stats ?? null;
 
   return (
     <div className="panel-card preview-card">
@@ -406,6 +516,14 @@ export function Preview3D({
           <span>{t.step2Title}</span>
         </h3>
         <div className="preview-toolbar">
+          <button
+            type="button"
+            className={`tool-chip ${settings.colorStyle === 'natural' ? 'active' : ''}`}
+            onClick={onToggleColorStyle}
+          >
+            <Palette size={14} />
+            <span>{t.naturalColorsToggle}</span>
+          </button>
           <button
             type="button"
             className={`tool-chip ${settings.showFrame ? 'active' : ''}`}
@@ -433,7 +551,14 @@ export function Preview3D({
         </div>
       </div>
 
-      {isFallback && (
+      {errorMessage && (
+        <div className="preview-error-banner">
+          <AlertTriangle size={15} />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {previewModel?.isFallback && (
         <div className="fallback-banner">
           <AlertTriangle size={15} />
           <span>{t.fallbackNotice}</span>
@@ -441,23 +566,138 @@ export function Preview3D({
       )}
 
       <div className="three-viewport" ref={mountRef}>
+        {isLoading && (
+          <div className="viewport-loading-overlay">
+            <Loader2 size={20} className="spin" />
+            <span>{t.previewLoading}</span>
+          </div>
+        )}
+        {!isLoading && !previewModel && (
+          <div className="viewport-empty-overlay">
+            <strong>{t.previewEmptyTitle}</strong>
+            <span>{t.previewEmptyDesc}</span>
+          </div>
+        )}
         <div className="viewport-overlay-bottom">
           <span>{t.previewHint}</span>
           {stats && <span className="source-pill">{stats.sourceLabel}</span>}
         </div>
       </div>
 
+      {canAdminExport && onAdminExport && (
+        <div className="admin-export-strip">
+          <div className="admin-export-row">
+            <span className="admin-export-label">
+              <Download size={14} />
+              <span>{t.adminQuickExportLabel}</span>
+            </span>
+            <div className="admin-export-btns">
+              {onCheckPrintability && (
+                <button
+                  type="button"
+                  className="tool-chip active"
+                  disabled={checkingPrintability || Boolean(exportingFormat)}
+                  onClick={onCheckPrintability}
+                >
+                  {checkingPrintability ? (
+                    <Loader2 size={13} className="spin" />
+                  ) : (
+                    <ShieldCheck size={13} />
+                  )}
+                  <span>{t.printCheckBtn}</span>
+                </button>
+              )}
+              {onToggleMarkerMount && (
+                <button
+                  type="button"
+                  className={`tool-chip ${(settings.markerMount ?? 'socket') === 'socket' ? 'active' : ''}`}
+                  onClick={onToggleMarkerMount}
+                  title={t.markerMountHint}
+                >
+                  <span>
+                    {(settings.markerMount ?? 'socket') === 'socket'
+                      ? `${t.markerMountSocket} (Ø${getMarkerSocketSpec(frame).pegDiameterMm.toFixed(1)})`
+                      : t.markerMountRaised}
+                  </span>
+                </button>
+              )}
+              {(['stl', 'pins-stl', 'png', 'svg', 'json'] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  className="tool-chip"
+                  disabled={
+                    Boolean(exportingFormat) ||
+                    (fmt === 'pins-stl' && settings.markers.length === 0)
+                  }
+                  onClick={() => onAdminExport(fmt)}
+                >
+                  {exportingFormat === fmt ? (
+                    <Loader2 size={13} className="spin" />
+                  ) : (
+                    <Download size={13} />
+                  )}
+                  <span>
+                    {fmt === 'png'
+                      ? '16-bit PNG'
+                      : fmt === 'pins-stl'
+                        ? t.pinsStlBtn
+                        : fmt.toUpperCase()}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {printabilityReport && (
+            <div
+              className={`printability-summary ${
+                printabilityReport.isSupportFreeNonBridge ? 'ok' : 'warn'
+              }`}
+            >
+              <span className="printability-status">
+                {printabilityReport.isSupportFreeNonBridge ? (
+                  <CheckCircle2 size={14} />
+                ) : (
+                  <AlertTriangle size={14} />
+                )}
+                <strong>
+                  {printabilityReport.isSupportFreeNonBridge
+                    ? printabilityReport.hasBridgeSpansOverCutout
+                      ? t.printCheckBridgesOnly
+                      : t.printCheckSupportFree
+                    : t.printCheckOverhangsFound.replace(
+                        '{count}',
+                        String(printabilityReport.nonBridgeOverhangTriangles)
+                      )}
+                </strong>
+              </span>
+              <span className="printability-meta">
+                Z: {printabilityReport.minZMm.toFixed(2)}–
+                {printabilityReport.maxZMm.toFixed(2)} mm ·{' '}
+                {printabilityReport.totalTriangles.toLocaleString('en-US')} tris ·{' '}
+                {t.printCheckNonBridgeCount}:{' '}
+                {printabilityReport.nonBridgeOverhangTriangles}
+                {printabilityReport.hasBridgeSpansOverCutout
+                  ? ` · ${t.printCheckBridgeCount}: ${printabilityReport.bridgeOverhangTriangles}`
+                  : ''}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {stats && (
         <div className="model-stats-grid">
           <div className="stat-box">
             <span className="stat-label">{t.statsPrintSize}</span>
             <strong>
-              {stats.widthMm} × {stats.heightMm} × {stats.totalThicknessMm.toFixed(1)} mm
+              {frame.innerWidthMm} × {frame.innerHeightMm} mm
             </strong>
           </div>
           <div className="stat-box">
             <span className="stat-label">{t.statsTriangles}</span>
-            <strong>{stats.triangles.toLocaleString('en-US')}</strong>
+            <strong>{stats.previewTriangles.toLocaleString('en-US')}</strong>
           </div>
           {stats.minElevM !== undefined && stats.maxElevM !== undefined ? (
             <div className="stat-box">
@@ -470,7 +710,7 @@ export function Preview3D({
             <div className="stat-box">
               <span className="stat-label">{t.statsCityObjects}</span>
               <strong>
-                {stats.buildingCount ?? 0} / {stats.roadCount ?? 0}
+                {stats.buildingCount} / {stats.roadCount}
               </strong>
             </div>
           )}

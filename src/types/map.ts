@@ -1,6 +1,54 @@
 export type Language = 'sr' | 'en';
 export type Currency = 'RSD' | 'EUR';
 export type MapMode = 'terrain' | 'city';
+export type ColorStyle = 'material' | 'natural';
+export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
+export type MarkerIconId = 'pin' | 'home' | 'heart' | 'star' | 'flag' | 'anchor';
+export type MarkerMount = 'socket' | 'raised';
+
+export interface MarkerSocketSpec {
+  tier: 'small' | 'large';
+  pegDiameterMm: number;
+  holeDiameterMm: number;
+  pegLengthMm: number;
+}
+
+export interface MapMarker {
+  id: string;
+  icon: MarkerIconId;
+  lat: number;
+  lng: number;
+  color: string;
+  sizeMm: number;
+  heightMm: number;
+  label?: string;
+}
+
+export type OrderStatus =
+  | 'NEW'
+  | 'CONFIRMED'
+  | 'READY_FOR_FABRICATION'
+  | 'IN_FABRICATION'
+  | 'PACKED'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface MapLayers {
+  elevation: boolean;
+  water: boolean;
+  greenery: boolean;
+  roads: boolean;
+  buildings: boolean;
+}
 
 export interface GeoBounds {
   north: number;
@@ -16,7 +64,7 @@ export interface FrameSize {
   /** Outer wooden frame dimensions in mm */
   outerWidthMm: number;
   outerHeightMm: number;
-  /** Inner 3D map insert dimensions in mm (what gets 3D printed / CNC carved) */
+  /** Inner 3D map insert dimensions in mm (display & frame proportions) */
   innerWidthMm: number;
   innerHeightMm: number;
   /** Frame border width in mm */
@@ -25,6 +73,9 @@ export interface FrameSize {
   depthMm: number;
   /** Base price in Serbian Dinars (RSD) */
   priceRsd: number;
+  platesX?: number;
+  platesY?: number;
+  isCustom?: boolean;
 }
 
 export interface WoodFinish {
@@ -72,10 +123,6 @@ export interface FabricationSettings {
   exaggeration: number;
   /** Smoothing passes for terrain mesh (0-4) */
   smoothing: number;
-  /** Grid resolution along longest side (for terrain STL & heightmap) */
-  resolution: number;
-  /** Number of topographic contour layers for SVG laser/CNC export */
-  contourLayers: number;
   /** Building height scale for city mode */
   buildingScale: number;
   /** Custom plaque title */
@@ -86,65 +133,79 @@ export interface FabricationSettings {
   showFrame: boolean;
   /** Wireframe inspection mode */
   wireframe: boolean;
+  /** Option A: unified layer toggles combining elevation + OSM city features */
+  layers: MapLayers;
+  /** Color mode: single filament/wood material vs natural/thematic painted preview */
+  colorStyle: ColorStyle;
+  /** When true, cut water areas through so a glossy backing layer sits beneath */
+  waterCutout: boolean;
+  /** Custom predefined POI icon markers placed on the map (max 5) */
+  markers: MapMarker[];
+  customPlatesX?: number;
+  customPlatesY?: number;
+  markerMount?: MarkerMount;
 }
 
-export interface TerrainGrid {
-  width: number;
-  height: number;
-  /** Row-major elevation values in meters (row 0 = north, row height-1 = south) */
-  elevations: Float32Array;
-  minElevation: number;
-  maxElevation: number;
-  bounds: GeoBounds;
-  source: 'aws-terrarium' | 'procedural-fallback';
+export interface Tier1PreviewLayer {
+  vertexCount: number;
+  positionsBase64: string;
+  colorsBase64?: string;
 }
 
-export interface NormalizedPoint {
-  /** 0..1 west -> east */
-  x: number;
-  /** 0..1 north -> south */
-  y: number;
-}
-
-export interface CityBuilding {
-  id: string;
-  /** Closed polygon ring in normalized [0..1] coords */
-  polygon: NormalizedPoint[];
-  /** Estimated height in meters */
-  heightMeters: number;
-}
-
-export interface CityRoad {
-  id: string;
-  points: NormalizedPoint[];
-  /** Width weight 1..4 */
-  tier: 'motorway' | 'primary' | 'secondary' | 'residential';
-}
-
-export interface CityPolygon {
-  id: string;
-  polygon: NormalizedPoint[];
-}
-
-export interface CityData {
-  bounds: GeoBounds;
-  buildings: CityBuilding[];
-  roads: CityRoad[];
-  water: CityPolygon[];
-  parks: CityPolygon[];
-  source: 'osm-overpass' | 'procedural-fallback';
-}
-
-export interface GeneratedModelStats {
-  triangles: number;
-  widthMm: number;
-  heightMm: number;
-  totalThicknessMm: number;
+export interface Tier1PreviewStats {
+  previewTriangles: number;
+  gridWidth: number;
+  gridHeight: number;
+  sourceLabel: string;
+  buildingCount: number;
+  roadCount: number;
   minElevM?: number;
   maxElevM?: number;
-  buildingCount?: number;
-  roadCount?: number;
-  sourceLabel: string;
+}
+
+export interface Tier1PreviewResponse {
+  tier: 1;
+  openShell: true;
+  unitBounds: {
+    width: number;
+    height: number;
+    maxZ: number;
+  };
+  hasWaterCutout: boolean;
+  waterCutoutCells: number;
+  isFallback: boolean;
+  estimatedPriceRsd: number;
+  stats: Tier1PreviewStats;
+  layers: {
+    base: Tier1PreviewLayer;
+    water: Tier1PreviewLayer;
+    parks: Tier1PreviewLayer;
+    roads: Tier1PreviewLayer;
+    buildings: Tier1PreviewLayer;
+    markers?: Tier1PreviewLayer;
+  };
+}
+
+export interface MapPreviewRequest {
+  bounds: GeoBounds;
+  mode: MapMode;
+  frameSizeId: string;
+  woodFinishId: string;
+  reliefMaterialId: string;
+  baseThicknessMm: number;
+  maxReliefHeightMm: number;
+  exaggeration: number;
+  smoothing: number;
+  buildingScale: number;
+  plaqueTitle: string;
+  plaqueSubtitle: string;
+  layers: MapLayers;
+  colorStyle: ColorStyle;
+  waterCutout: boolean;
+  markers?: MapMarker[];
+  customPlatesX?: number;
+  customPlatesY?: number;
+  markerMount?: MarkerMount;
 }
 
 export interface OrderItem {
@@ -159,4 +220,70 @@ export interface OrderItem {
   bounds: GeoBounds;
   priceRsd: number;
   dimensionsMm: string;
+  mapConfig: MapPreviewRequest;
+}
+
+export interface AdminOrderItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  mode: MapMode;
+  frameSizeLabel: string;
+  woodFinishLabel: string;
+  materialLabel: string;
+  dimensionsMm: string;
+  priceRsd: number;
+  mapConfig: MapPreviewRequest;
+}
+
+export interface OrderStatusEvent {
+  id: string;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  actorEmail: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface AdminOrder {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  userId: string | null;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  shippingAddress: string;
+  customerNote: string;
+  currency: Currency;
+  totalRsd: number;
+  trackingCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: AdminOrderItem[];
+  statusEvents: OrderStatusEvent[];
+}
+
+export type OrderCounts = Record<OrderStatus | 'ALL', number>;
+
+export interface AdminStatusSummary {
+  service: string;
+  store: string;
+  uptimeSec: number;
+  counts: OrderCounts;
+  jobPrepWorker: {
+    status: string;
+    note: string;
+  };
+}
+
+export interface PrintabilityReport {
+  isSupportFreeNonBridge: boolean;
+  totalTriangles: number;
+  minZMm: number;
+  maxZMm: number;
+  nonBridgeOverhangTriangles: number;
+  bridgeOverhangTriangles: number;
+  hasBridgeSpansOverCutout: boolean;
+  warnings: string[];
 }

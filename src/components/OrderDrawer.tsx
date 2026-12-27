@@ -1,27 +1,39 @@
 import { useState } from 'react';
-import { Check, Copy, Download, Trash2, X } from 'lucide-react';
-import { Currency, OrderItem } from '../types/map';
+import { Check, CheckCircle2, Copy, Loader2, Trash2, X } from 'lucide-react';
+import { AuthUser, Currency, OrderItem } from '../types/map';
 import { Dictionary, formatPrice } from '../i18n/translations';
-import { downloadBlob } from '../engine/stlExporter';
+import { createOrderApi } from '../services/api';
 
 interface OrderDrawerProps {
   open: boolean;
   t: Dictionary;
   currency: Currency;
+  user: AuthUser | null;
   items: OrderItem[];
   onClose: () => void;
   onRemove: (id: string) => void;
+  onOrderCreated: (orderNumber: string) => void;
 }
 
 export function OrderDrawer({
   open,
   t,
   currency,
+  user,
   items,
   onClose,
   onRemove,
+  onOrderCreated,
 }: OrderDrawerProps) {
   const [copied, setCopied] = useState(false);
+  const [customerName, setCustomerName] = useState(user?.name ?? '');
+  const [customerEmail, setCustomerEmail] = useState(user?.email ?? '');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [customerNote, setCustomerNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [createdOrderNumber, setCreatedOrderNumber] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -47,21 +59,27 @@ export function OrderDrawer({
     }
   };
 
-  const handleDownloadJson = () => {
-    const payload = JSON.stringify(
-      {
-        workshop: 'žmi_radionica',
-        exportedAt: new Date().toISOString(),
-        totalRsd,
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      const order = await createOrderApi({
+        customerName: (customerName || user?.name || '').trim(),
+        customerEmail: (customerEmail || user?.email || '').trim(),
+        customerPhone: customerPhone.trim(),
+        shippingAddress: shippingAddress.trim(),
+        customerNote: customerNote.trim(),
+        currency,
         items,
-      },
-      null,
-      2
-    );
-    downloadBlob(
-      new Blob([payload], { type: 'application/json' }),
-      'zmi-radionica-order.json'
-    );
+      });
+      setCreatedOrderNumber(order.orderNumber);
+      onOrderCreated(order.orderNumber);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t.authErrGeneric);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -79,63 +97,131 @@ export function OrderDrawer({
         </div>
 
         <div className="drawer-body">
-          {items.length === 0 ? (
+          {createdOrderNumber ? (
+            <div className="order-success-box">
+              <CheckCircle2 size={34} />
+              <strong>{t.orderSuccessTitle}</strong>
+              <p>{t.orderSuccessDesc}</p>
+              <div className="order-number-badge">{createdOrderNumber}</div>
+              <button
+                type="button"
+                className="btn-primary full"
+                onClick={() => {
+                  setCreatedOrderNumber(null);
+                  onClose();
+                }}
+              >
+                {t.orderCloseBtn}
+              </button>
+            </div>
+          ) : items.length === 0 ? (
             <p className="drawer-empty">{t.drawerEmpty}</p>
           ) : (
-            <ul className="order-list">
-              {items.map((item) => (
-                <li key={item.id} className="order-item">
-                  <div className="order-item-main">
-                    <strong>{item.title}</strong>
-                    {item.subtitle && (
-                      <span className="order-sub">{item.subtitle}</span>
-                    )}
-                    <div className="order-meta">
-                      <span>{item.frameSizeLabel}</span>
-                      <span>·</span>
-                      <span>{item.woodFinishLabel}</span>
-                      <span>·</span>
-                      <span>{item.materialLabel}</span>
+            <>
+              <ul className="order-list">
+                {items.map((item) => (
+                  <li key={item.id} className="order-item">
+                    <div className="order-item-main">
+                      <strong>{item.title}</strong>
+                      {item.subtitle && (
+                        <span className="order-sub">{item.subtitle}</span>
+                      )}
+                      <div className="order-meta">
+                        <span>{item.frameSizeLabel}</span>
+                        <span>·</span>
+                        <span>{item.woodFinishLabel}</span>
+                        <span>·</span>
+                        <span>{item.materialLabel}</span>
+                      </div>
+                      {(item.mapConfig.markers?.length ?? 0) > 0 && (
+                        <span className="order-sub">
+                          {t.markersLabel}: {item.mapConfig.markers?.length}
+                        </span>
+                      )}
                     </div>
-                  </div>
-                  <div className="order-item-right">
-                    <strong>{formatPrice(item.priceRsd, currency)}</strong>
-                    <button
-                      type="button"
-                      className="btn-remove"
-                      onClick={() => onRemove(item.id)}
-                      title={t.drawerRemove}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                    <div className="order-item-right">
+                      <strong>{formatPrice(item.priceRsd, currency)}</strong>
+                      <button
+                        type="button"
+                        className="btn-remove"
+                        onClick={() => onRemove(item.id)}
+                        title={t.drawerRemove}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <form id="checkout-order-form" className="checkout-form" onSubmit={handleSubmit}>
+                <h4>{t.checkoutTitle}</h4>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={customerName || user?.name || ''}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder={t.checkoutNamePlaceholder}
+                />
+                <input
+                  type="email"
+                  required
+                  value={customerEmail || user?.email || ''}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder={t.authEmailPlaceholder}
+                />
+                <input
+                  type="tel"
+                  required
+                  minLength={5}
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder={t.checkoutPhonePlaceholder}
+                />
+                <input
+                  type="text"
+                  required
+                  minLength={5}
+                  value={shippingAddress}
+                  onChange={(e) => setShippingAddress(e.target.value)}
+                  placeholder={t.checkoutAddressPlaceholder}
+                />
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={customerNote}
+                  onChange={(e) => setCustomerNote(e.target.value)}
+                  placeholder={t.checkoutNotePlaceholder}
+                />
+                {errorMsg && <p className="auth-error">{errorMsg}</p>}
+              </form>
+            </>
           )}
         </div>
 
-        {items.length > 0 && (
+        {!createdOrderNumber && items.length > 0 && (
           <div className="drawer-footer">
             <div className="drawer-total-row">
               <span>{t.drawerTotal}</span>
               <strong>{formatPrice(totalRsd, currency)}</strong>
             </div>
             <button
-              type="button"
+              type="submit"
+              form="checkout-order-form"
               className="btn-primary full"
-              onClick={handleCopy}
+              disabled={submitting}
             >
-              {copied ? <Check size={16} /> : <Copy size={16} />}
-              <span>{copied ? t.drawerCopied : t.drawerCopyOrder}</span>
+              {submitting ? <Loader2 size={16} className="spin" /> : <Check size={16} />}
+              <span>{submitting ? t.authSubmitting : t.checkoutSubmitBtn}</span>
             </button>
             <button
               type="button"
-              className="btn-secondary full"
-              onClick={handleDownloadJson}
+              className="btn-ghost-secondary full"
+              onClick={handleCopy}
             >
-              <Download size={16} />
-              <span>{t.drawerDownloadAllSpec}</span>
+              {copied ? <Check size={15} /> : <Copy size={15} />}
+              <span>{copied ? t.drawerCopied : t.drawerCopyOrder}</span>
             </button>
           </div>
         )}
