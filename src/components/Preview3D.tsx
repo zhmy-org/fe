@@ -119,6 +119,7 @@ export function Preview3D({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const modelRootRef = useRef<THREE.Group | null>(null);
+  const requestRenderRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -160,12 +161,13 @@ export function Preview3D({
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 20;
-    const d = 4.2;
+    const d = 3.2;
     keyLight.shadow.camera.left = -d;
     keyLight.shadow.camera.right = d;
     keyLight.shadow.camera.top = d;
     keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0008;
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
 
     const rimLight = new THREE.DirectionalLight('#d8e6ef', 0.45);
@@ -189,6 +191,49 @@ export function Preview3D({
     controlsRef.current = controls;
     modelRootRef.current = modelRoot;
 
+    // Smooth on-demand rendering (SIG-034): at most ONE rAF queued at a time;
+    // runs continuously during interaction/damping and stops completely when settled.
+    let rafId = 0;
+    let isDisposed = false;
+    let isInteracting = false;
+    let isUpdatingControls = false;
+
+    const scheduleFrame = () => {
+      if (isDisposed || rafId !== 0) return;
+      rafId = requestAnimationFrame(renderFrame);
+    };
+
+    const renderFrame = () => {
+      rafId = 0;
+      if (isDisposed) return;
+      isUpdatingControls = true;
+      const moved = controls.update();
+      isUpdatingControls = false;
+      renderer.render(scene, camera);
+      if (isInteracting || moved) {
+        scheduleFrame();
+      }
+    };
+
+    requestRenderRef.current = scheduleFrame;
+
+    const handleControlStart = () => {
+      isInteracting = true;
+      scheduleFrame();
+    };
+    const handleControlEnd = () => {
+      isInteracting = false;
+      scheduleFrame();
+    };
+    const handleControlChange = () => {
+      if (!isUpdatingControls) {
+        scheduleFrame();
+      }
+    };
+    controls.addEventListener('start', handleControlStart);
+    controls.addEventListener('end', handleControlEnd);
+    controls.addEventListener('change', handleControlChange);
+
     const resizeObserver = new ResizeObserver(() => {
       if (!container) return;
       const w = container.clientWidth;
@@ -196,19 +241,20 @@ export function Preview3D({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      scheduleFrame();
     });
     resizeObserver.observe(container);
 
-    let animId = 0;
-    const tick = () => {
-      animId = requestAnimationFrame(tick);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    tick();
+    // Initial frame
+    scheduleFrame();
 
     return () => {
-      cancelAnimationFrame(animId);
+      isDisposed = true;
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+      requestRenderRef.current = () => undefined;
+      controls.removeEventListener('start', handleControlStart);
+      controls.removeEventListener('end', handleControlEnd);
+      controls.removeEventListener('change', handleControlChange);
       resizeObserver.disconnect();
       controls.dispose();
       renderer.dispose();
@@ -251,6 +297,7 @@ export function Preview3D({
         metalness: 0.03,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       const waterMat = new THREE.MeshStandardMaterial({
         color: isNatural ? '#2a7ab8' : material.waterHex,
@@ -258,18 +305,21 @@ export function Preview3D({
         metalness: isNatural ? 0.15 : 0.08,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       const parkMat = new THREE.MeshStandardMaterial({
         color: isNatural ? '#5a8f54' : material.parkHex,
         roughness: 0.85,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       const roadMat = new THREE.MeshStandardMaterial({
         color: isNatural ? '#5e646c' : material.roadHex,
         roughness: 0.74,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       const bldgMat = new THREE.MeshStandardMaterial({
         color: isNatural ? '#9ea4ac' : material.hex,
@@ -277,6 +327,7 @@ export function Preview3D({
         metalness: 0.04,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
       });
       disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat);
 
@@ -307,7 +358,8 @@ export function Preview3D({
           frame.innerWidthMm - 0.4,
           frame.innerHeightMm - 0.4
         );
-        glossyGeom.translate(0, 0, 0.08);
+        const lipZ = Math.max(0.3, settings.baseThicknessMm * 0.12);
+        glossyGeom.translate(0, 0, Math.max(0.08, lipZ - 0.04));
         const glossyMat = new THREE.MeshStandardMaterial({
           color: '#1767a3',
           roughness: 0.08,
@@ -405,6 +457,8 @@ export function Preview3D({
       zUpGroup.add(plaqueMesh);
     }
 
+    requestRenderRef.current();
+
     return () => {
       disposableMaterials.forEach((m) => m.dispose());
       disposableTextures.forEach((tx) => tx.dispose());
@@ -420,6 +474,7 @@ export function Preview3D({
     cam.position.set(0, dist * 0.9, dist * 1.05);
     ctrl.target.set(0, 0, 0);
     ctrl.update();
+    requestRenderRef.current();
   };
 
   const stats = previewModel?.stats ?? null;

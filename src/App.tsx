@@ -88,9 +88,11 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const boundsRef = useRef<GeoBounds>(INITIAL_BOUNDS);
+  const lastGeneratedBoundsRef = useRef<GeoBounds>(INITIAL_BOUNDS);
   const activeAbortRef = useRef<AbortController | null>(null);
   const settingsRef = useRef<FabricationSettings>(INITIAL_SETTINGS);
   const lastFetchedUserIdRef = useRef<string | null>(null);
+  const prevFrameSizeIdRef = useRef<string>(INITIAL_SETTINGS.frameSizeId);
   settingsRef.current = settings;
 
   const t = translations[lang];
@@ -160,6 +162,7 @@ export default function App() {
 
       const s = overrideSettings ?? settingsRef.current;
       const activeBounds = overrideBounds ?? boundsRef.current;
+      lastGeneratedBoundsRef.current = activeBounds;
 
       setIsGenerating(true);
       setPreviewError(null);
@@ -185,7 +188,8 @@ export default function App() {
           controller.signal
         );
         if (controller.signal.aborted) return;
-        setPreviewModel(decodeTier1Preview(res));
+        const decoded = decodeTier1Preview(res);
+        setPreviewModel(decoded);
       } catch (err) {
         if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -255,16 +259,22 @@ export default function App() {
   useEffect(() => {
     if (!authUser) {
       prevSignatureRef.current = geometrySignature;
+      prevFrameSizeIdRef.current = settings.frameSizeId;
       return;
     }
     if (prevSignatureRef.current === geometrySignature) return;
+    const frameChanged = prevFrameSizeIdRef.current !== settings.frameSizeId;
     prevSignatureRef.current = geometrySignature;
+    prevFrameSizeIdRef.current = settings.frameSizeId;
 
     const timer = window.setTimeout(() => {
-      void requestPreview(boundsRef.current, settingsRef.current);
+      const targetBounds = frameChanged
+        ? boundsRef.current
+        : lastGeneratedBoundsRef.current;
+      void requestPreview(targetBounds, settingsRef.current);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [authUser, geometrySignature, requestPreview]);
+  }, [authUser, geometrySignature, requestPreview, settings.frameSizeId]);
 
   const updateSettings = (patch: Partial<FabricationSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -306,11 +316,6 @@ export default function App() {
       smoothing: nextSettings.smoothing,
       buildingScale: nextSettings.buildingScale,
     });
-    if (authUser) {
-      window.setTimeout(() => {
-        void requestPreview(boundsRef.current, nextSettings);
-      }, 520);
-    }
   };
 
   const handlePlacePicked = (title: string, subtitle: string) => {
