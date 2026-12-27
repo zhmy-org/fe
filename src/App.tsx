@@ -51,11 +51,11 @@ const INITIAL_SETTINGS: FabricationSettings = {
   frameSizeId: '30x30',
   woodFinishId: 'oak',
   reliefMaterialId: 'pla-ivory',
-  baseThicknessMm: 3.0,
+  baseThicknessMm: 1.8,
   maxReliefHeightMm: 16,
   exaggeration: 1.8,
   smoothing: 1,
-  buildingScale: 1.1,
+  buildingScale: 1.0,
   plaqueTitle: 'PLANINA TARA',
   plaqueSubtitle: '43.91° N · 19.44° E',
   showFrame: true,
@@ -73,7 +73,7 @@ const INITIAL_SETTINGS: FabricationSettings = {
   customPlatesX: 3,
   customPlatesY: 2,
   markerMount: 'socket',
-  mapProvider: 'overpass',
+  mapProvider: 'overture',
 };
 
 export default function App() {
@@ -97,7 +97,7 @@ export default function App() {
       ? 'admin'
       : 'store'
   );
-  const [exportingFormat, setExportingFormat] = useState<'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null>(null);
   const [checkingPrintability, setCheckingPrintability] = useState(false);
   const [printabilityReport, setPrintabilityReport] = useState<PrintabilityReport | null>(null);
 
@@ -446,7 +446,7 @@ export default function App() {
   });
 
   const handleQuickAdminExport = async (
-    format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
+    format: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
   ) => {
     setExportingFormat(format);
     setPreviewError(null);
@@ -570,7 +570,7 @@ export default function App() {
                       onToggleMapProvider={() =>
                         updateSettings({
                           mapProvider:
-                            (settings.mapProvider ?? 'overpass') === 'overture'
+                            (settings.mapProvider ?? 'overture') === 'overture'
                               ? 'overpass'
                               : 'overture',
                         })

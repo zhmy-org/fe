@@ -321,9 +321,9 @@ export function ConfigPanel({
               </div>
               <input
                 type="range"
-                min={2}
-                max={10}
-                step={0.5}
+                min={1.2}
+                max={8}
+                step={0.2}
                 value={settings.baseThicknessMm}
                 onChange={(e) =>
                   onChange({ baseThicknessMm: parseFloat(e.target.value) })

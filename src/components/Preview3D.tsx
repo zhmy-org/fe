@@ -34,10 +34,10 @@ interface Preview3DProps {
   isLoading: boolean;
   errorMessage: string | null;
   canAdminExport?: boolean;
-  exportingFormat?: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null;
+  exportingFormat?: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null;
   checkingPrintability?: boolean;
   printabilityReport?: PrintabilityReport | null;
-  onAdminExport?: (format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
+  onAdminExport?: (format: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
   onToggleMarkerMount?: () => void;
   onToggleMapProvider?: () => void;
   onCheckPrintability?: () => void;
@@ -521,12 +521,12 @@ export function Preview3D({
           {canAdminExport && onToggleMapProvider && (
             <button
               type="button"
-              className={`tool-chip ${(settings.mapProvider ?? 'overpass') === 'overture' ? 'active' : ''}`}
+              className={`tool-chip ${(settings.mapProvider ?? 'overture') === 'overture' ? 'active' : ''}`}
               onClick={onToggleMapProvider}
               title="Switch map data provider between live Overpass (OSM) and Overture Maps PMTiles"
             >
               <span>
-                {(settings.mapProvider ?? 'overpass') === 'overture' ? 'Overture' : 'OSM'}
+                {(settings.mapProvider ?? 'overture') === 'overture' ? 'Overture' : 'OSM'}
               </span>
             </button>
           )}
@@ -632,11 +632,11 @@ export function Preview3D({
                   </span>
                 </button>
               )}
-              {(['stl', 'pins-stl', 'png', 'svg', 'json'] as const).map((fmt) => (
+              {(['3mf', 'stl', 'pins-stl', 'png', 'svg', 'json'] as const).map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
-                  className="tool-chip"
+                  className={`tool-chip ${fmt === '3mf' ? 'active' : ''}`}
                   disabled={
                     Boolean(exportingFormat) ||
                     (fmt === 'pins-stl' && settings.markers.length === 0)
@@ -653,7 +653,9 @@ export function Preview3D({
                       ? '16-bit PNG'
                       : fmt === 'pins-stl'
                         ? t.pinsStlBtn
-                        : fmt.toUpperCase()}
+                        : fmt === '3mf'
+                          ? 'Bambu 3MF'
+                          : fmt.toUpperCase()}
                   </span>
                 </button>
               ))}
