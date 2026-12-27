@@ -22,6 +22,7 @@ import {
 } from '../types/map';
 import { Dictionary } from '../i18n/translations';
 import { DecodedPreviewModel } from '../services/previewDecoder';
+import { getMarkerSocketSpec } from '../data/catalog';
 
 interface Preview3DProps {
   t: Dictionary;
@@ -33,10 +34,11 @@ interface Preview3DProps {
   isLoading: boolean;
   errorMessage: string | null;
   canAdminExport?: boolean;
-  exportingFormat?: 'stl' | 'png' | 'svg' | 'json' | null;
+  exportingFormat?: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null;
   checkingPrintability?: boolean;
   printabilityReport?: PrintabilityReport | null;
-  onAdminExport?: (format: 'stl' | 'png' | 'svg' | 'json') => void;
+  onAdminExport?: (format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
+  onToggleMarkerMount?: () => void;
   onCheckPrintability?: () => void;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
@@ -125,6 +127,7 @@ export function Preview3D({
   checkingPrintability = false,
   printabilityReport = null,
   onAdminExport,
+  onToggleMarkerMount,
   onCheckPrintability,
   onToggleFrame,
   onToggleWireframe,
@@ -604,12 +607,29 @@ export function Preview3D({
                   <span>{t.printCheckBtn}</span>
                 </button>
               )}
-              {(['stl', 'png', 'svg', 'json'] as const).map((fmt) => (
+              {onToggleMarkerMount && (
+                <button
+                  type="button"
+                  className={`tool-chip ${(settings.markerMount ?? 'socket') === 'socket' ? 'active' : ''}`}
+                  onClick={onToggleMarkerMount}
+                  title={t.markerMountHint}
+                >
+                  <span>
+                    {(settings.markerMount ?? 'socket') === 'socket'
+                      ? `${t.markerMountSocket} (Ø${getMarkerSocketSpec(frame).pegDiameterMm.toFixed(1)})`
+                      : t.markerMountRaised}
+                  </span>
+                </button>
+              )}
+              {(['stl', 'pins-stl', 'png', 'svg', 'json'] as const).map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
                   className="tool-chip"
-                  disabled={Boolean(exportingFormat)}
+                  disabled={
+                    Boolean(exportingFormat) ||
+                    (fmt === 'pins-stl' && settings.markers.length === 0)
+                  }
                   onClick={() => onAdminExport(fmt)}
                 >
                   {exportingFormat === fmt ? (
@@ -617,7 +637,13 @@ export function Preview3D({
                   ) : (
                     <Download size={13} />
                   )}
-                  <span>{fmt === 'png' ? '16-bit PNG' : fmt.toUpperCase()}</span>
+                  <span>
+                    {fmt === 'png'
+                      ? '16-bit PNG'
+                      : fmt === 'pins-stl'
+                        ? t.pinsStlBtn
+                        : fmt.toUpperCase()}
+                  </span>
                 </button>
               ))}
             </div>

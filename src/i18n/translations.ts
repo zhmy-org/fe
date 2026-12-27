@@ -181,6 +181,14 @@ export interface Dictionary {
   printCheckOverhangsFound: string;
   printCheckNonBridgeCount: string;
   printCheckBridgeCount: string;
+  markerMountSocket: string;
+  markerMountRaised: string;
+  markerMountHint: string;
+  pinsStlBtn: string;
+  customPlatesCols: string;
+  customPlatesRows: string;
+  customPlatesInsert: string;
+  customPlatesOuter: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -384,6 +392,14 @@ export const translations: Record<Language, Dictionary> = {
     printCheckOverhangsFound: 'Nađeno {count} non-bridge prepusta',
     printCheckNonBridgeCount: 'non-bridge',
     printCheckBridgeCount: 'mostovi',
+    markerMountSocket: 'Rupa za pin',
+    markerMountRaised: 'Ugrađen pin',
+    markerMountHint: 'Prebaci između rupe za lepljenje pina (bez potpore) i pina ugrađenog u mapu',
+    pinsStlBtn: 'Pins STL',
+    customPlatesCols: 'Kolone',
+    customPlatesRows: 'Redovi',
+    customPlatesInsert: 'Umetak',
+    customPlatesOuter: 'Ram',
   },
   en: {
     brandTagline: 'Wood · 3D Print · CNC · Serbia',
@@ -585,5 +601,13 @@ export const translations: Record<Language, Dictionary> = {
     printCheckOverhangsFound: '{count} non-bridge overhang(s) detected',
     printCheckNonBridgeCount: 'non-bridge',
     printCheckBridgeCount: 'bridges',
+    markerMountSocket: 'Socket',
+    markerMountRaised: 'Raised',
+    markerMountHint: 'Toggle between glue-in pin socket hole (no purge tower) and raised marker',
+    pinsStlBtn: 'Pins STL',
+    customPlatesCols: 'Cols',
+    customPlatesRows: 'Rows',
+    customPlatesInsert: 'Insert',
+    customPlatesOuter: 'Outer',
   },
 };

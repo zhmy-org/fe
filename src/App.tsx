@@ -12,10 +12,10 @@ import {
 } from './types/map';
 import { translations } from './i18n/translations';
 import {
-  FRAME_SIZES,
   MAP_PRESETS,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
+  resolveFrameSize,
 } from './data/catalog';
 import {
   ApiError,
@@ -72,6 +72,9 @@ const INITIAL_SETTINGS: FabricationSettings = {
   colorStyle: 'natural',
   waterCutout: false,
   markers: [],
+  customPlatesX: 3,
+  customPlatesY: 2,
+  markerMount: 'socket',
 };
 
 export default function App() {
@@ -95,7 +98,7 @@ export default function App() {
       ? 'admin'
       : 'store'
   );
-  const [exportingFormat, setExportingFormat] = useState<'stl' | 'png' | 'svg' | 'json' | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null>(null);
   const [checkingPrintability, setCheckingPrintability] = useState(false);
   const [printabilityReport, setPrintabilityReport] = useState<PrintabilityReport | null>(null);
 
@@ -111,8 +114,12 @@ export default function App() {
 
   const frame = useMemo(
     () =>
-      FRAME_SIZES.find((f) => f.id === settings.frameSizeId) ?? FRAME_SIZES[1],
-    [settings.frameSizeId]
+      resolveFrameSize(
+        settings.frameSizeId,
+        settings.customPlatesX,
+        settings.customPlatesY
+      ),
+    [settings.frameSizeId, settings.customPlatesX, settings.customPlatesY]
   );
 
   const wood = useMemo(
@@ -197,6 +204,9 @@ export default function App() {
             colorStyle: s.colorStyle,
             waterCutout: s.waterCutout,
             markers: s.markers,
+            customPlatesX: s.customPlatesX,
+            customPlatesY: s.customPlatesY,
+            markerMount: s.markerMount,
           },
           controller.signal
         );
@@ -248,6 +258,8 @@ export default function App() {
     () =>
       JSON.stringify({
         frameSizeId: settings.frameSizeId,
+        customPlatesX: settings.customPlatesX,
+        customPlatesY: settings.customPlatesY,
         layers: settings.layers,
         waterCutout: settings.waterCutout,
         baseThicknessMm: settings.baseThicknessMm,
@@ -260,6 +272,8 @@ export default function App() {
     [
       settings.baseThicknessMm,
       settings.buildingScale,
+      settings.customPlatesX,
+      settings.customPlatesY,
       settings.exaggeration,
       settings.frameSizeId,
       settings.layers,
@@ -323,6 +337,8 @@ export default function App() {
     setSettings(nextSettings);
     prevSignatureRef.current = JSON.stringify({
       frameSizeId: nextSettings.frameSizeId,
+      customPlatesX: nextSettings.customPlatesX,
+      customPlatesY: nextSettings.customPlatesY,
       layers: nextSettings.layers,
       waterCutout: nextSettings.waterCutout,
       baseThicknessMm: nextSettings.baseThicknessMm,
@@ -374,6 +390,9 @@ export default function App() {
       colorStyle: settings.colorStyle,
       waterCutout: settings.waterCutout,
       markers: settings.markers,
+      customPlatesX: settings.customPlatesX,
+      customPlatesY: settings.customPlatesY,
+      markerMount: settings.markerMount,
     };
     const item: OrderItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -417,9 +436,14 @@ export default function App() {
     colorStyle: settings.colorStyle,
     waterCutout: settings.waterCutout,
     markers: settings.markers,
+    customPlatesX: settings.customPlatesX,
+    customPlatesY: settings.customPlatesY,
+    markerMount: settings.markerMount,
   });
 
-  const handleQuickAdminExport = async (format: 'stl' | 'png' | 'svg' | 'json') => {
+  const handleQuickAdminExport = async (
+    format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
+  ) => {
     setExportingFormat(format);
     setPreviewError(null);
     try {
@@ -539,6 +563,14 @@ export default function App() {
                       checkingPrintability={checkingPrintability}
                       printabilityReport={printabilityReport}
                       onAdminExport={(fmt) => void handleQuickAdminExport(fmt)}
+                      onToggleMarkerMount={() =>
+                        updateSettings({
+                          markerMount:
+                            (settings.markerMount ?? 'socket') === 'socket'
+                              ? 'raised'
+                              : 'socket',
+                        })
+                      }
                       onCheckPrintability={() => void handleCheckPrintability()}
                       onToggleFrame={() =>
                         updateSettings({ showFrame: !settings.showFrame })

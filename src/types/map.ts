@@ -4,6 +4,14 @@ export type MapMode = 'terrain' | 'city';
 export type ColorStyle = 'material' | 'natural';
 export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
 export type MarkerIconId = 'pin' | 'home' | 'heart' | 'star' | 'flag' | 'anchor';
+export type MarkerMount = 'socket' | 'raised';
+
+export interface MarkerSocketSpec {
+  tier: 'small' | 'large';
+  pegDiameterMm: number;
+  holeDiameterMm: number;
+  pegLengthMm: number;
+}
 
 export interface MapMarker {
   id: string;
@@ -65,6 +73,9 @@ export interface FrameSize {
   depthMm: number;
   /** Base price in Serbian Dinars (RSD) */
   priceRsd: number;
+  platesX?: number;
+  platesY?: number;
+  isCustom?: boolean;
 }
 
 export interface WoodFinish {
@@ -130,6 +141,9 @@ export interface FabricationSettings {
   waterCutout: boolean;
   /** Custom predefined POI icon markers placed on the map (max 5) */
   markers: MapMarker[];
+  customPlatesX?: number;
+  customPlatesY?: number;
+  markerMount?: MarkerMount;
 }
 
 export interface Tier1PreviewLayer {
@@ -189,6 +203,9 @@ export interface MapPreviewRequest {
   colorStyle: ColorStyle;
   waterCutout: boolean;
   markers?: MapMarker[];
+  customPlatesX?: number;
+  customPlatesY?: number;
+  markerMount?: MarkerMount;
 }
 
 export interface OrderItem {

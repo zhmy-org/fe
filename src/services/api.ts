@@ -277,7 +277,7 @@ export async function checkAdminPrintabilityApi(
 
 export async function downloadAdminExportApi(
   payload: MapPreviewRequest,
-  format: 'stl' | 'png' | 'svg' | 'json'
+  format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
 ): Promise<string> {
   const res = await fetch(`${API_BASE}/api/v1/admin/maps/export`, {
     method: 'POST',

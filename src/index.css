@@ -989,6 +989,53 @@ input {
   gap: 0.5rem;
 }
 
+.custom-plates-box {
+  margin-top: 0.6rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.custom-plates-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.custom-plates-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.custom-plates-controls input {
+  width: 56px;
+  padding: 0.32rem 0.45rem;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: #fffdf9;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.custom-plates-x {
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.custom-plates-summary {
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
 .size-btn {
   text-align: left;
   padding: 0.62rem 0.72rem;
