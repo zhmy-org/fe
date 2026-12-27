@@ -18,6 +18,7 @@ import {
 } from './data/catalog';
 import {
   ApiError,
+  downloadAdminExportApi,
   fetchCurrentUser,
   fetchTier1Preview,
   logoutUser,
@@ -36,6 +37,7 @@ import { GuestStudioGate } from './components/GuestStudioGate';
 import { AuthModal } from './components/AuthModal';
 import { WorkshopShowcase } from './components/WorkshopShowcase';
 import { OrderDrawer } from './components/OrderDrawer';
+import { AdminPortal } from './components/AdminPortal';
 
 const INITIAL_BOUNDS: GeoBounds = {
   north: 43.98,
@@ -67,13 +69,13 @@ const INITIAL_SETTINGS: FabricationSettings = {
   },
   colorStyle: 'natural',
   waterCutout: false,
+  markers: [],
 };
 
 export default function App() {
   const [lang, setLang] = useState<Language>('sr');
   const [currency, setCurrency] = useState<Currency>('RSD');
   const [settings, setSettings] = useState<FabricationSettings>(INITIAL_SETTINGS);
-  const [bounds, setBounds] = useState<GeoBounds>(INITIAL_BOUNDS);
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -86,6 +88,12 @@ export default function App() {
 
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeView, setActiveView] = useState<'store' | 'admin'>(() =>
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+      ? 'admin'
+      : 'store'
+  );
+  const [exportingFormat, setExportingFormat] = useState<'stl' | 'png' | 'svg' | 'json' | null>(null);
 
   const boundsRef = useRef<GeoBounds>(INITIAL_BOUNDS);
   const lastGeneratedBoundsRef = useRef<GeoBounds>(INITIAL_BOUNDS);
@@ -123,7 +131,6 @@ export default function App() {
 
   const handleBoundsChange = useCallback((next: GeoBounds) => {
     boundsRef.current = next;
-    setBounds(next);
   }, []);
 
   // Dispose Three.js geometries whenever previewModel changes or unmounts
@@ -184,6 +191,7 @@ export default function App() {
             layers: s.layers,
             colorStyle: s.colorStyle,
             waterCutout: s.waterCutout,
+            markers: s.markers,
           },
           controller.signal
         );
@@ -242,6 +250,7 @@ export default function App() {
         exaggeration: settings.exaggeration,
         smoothing: settings.smoothing,
         buildingScale: settings.buildingScale,
+        markers: settings.markers,
       }),
     [
       settings.baseThicknessMm,
@@ -249,6 +258,7 @@ export default function App() {
       settings.exaggeration,
       settings.frameSizeId,
       settings.layers,
+      settings.markers,
       settings.maxReliefHeightMm,
       settings.smoothing,
       settings.waterCutout,
@@ -315,6 +325,7 @@ export default function App() {
       exaggeration: nextSettings.exaggeration,
       smoothing: nextSettings.smoothing,
       buildingScale: nextSettings.buildingScale,
+      markers: nextSettings.markers,
     });
   };
 
@@ -341,6 +352,24 @@ export default function App() {
   };
 
   const handleAddToOrder = () => {
+    const mapConfig = {
+      bounds: lastGeneratedBoundsRef.current,
+      mode: settings.mode,
+      frameSizeId: settings.frameSizeId,
+      woodFinishId: settings.woodFinishId,
+      reliefMaterialId: settings.reliefMaterialId,
+      baseThicknessMm: settings.baseThicknessMm,
+      maxReliefHeightMm: settings.maxReliefHeightMm,
+      exaggeration: settings.exaggeration,
+      smoothing: settings.smoothing,
+      buildingScale: settings.buildingScale,
+      plaqueTitle: settings.plaqueTitle,
+      plaqueSubtitle: settings.plaqueSubtitle,
+      layers: settings.layers,
+      colorStyle: settings.colorStyle,
+      waterCutout: settings.waterCutout,
+      markers: settings.markers,
+    };
     const item: OrderItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
@@ -350,12 +379,56 @@ export default function App() {
       frameSizeLabel: lang === 'sr' ? frame.labelSr : frame.labelEn,
       woodFinishLabel: lang === 'sr' ? wood.nameSr : wood.nameEn,
       materialLabel: lang === 'sr' ? material.nameSr : material.nameEn,
-      bounds,
+      bounds: lastGeneratedBoundsRef.current,
       priceRsd: totalPriceRsd,
       dimensionsMm: `${frame.innerWidthMm}×${frame.innerHeightMm} mm (ram ${frame.outerWidthMm}×${frame.outerHeightMm} mm)`,
+      mapConfig,
     };
     setOrders((prev) => [item, ...prev]);
   };
+
+  const handleToggleView = (view: 'store' | 'admin') => {
+    setActiveView(view);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({}, '', view === 'admin' ? '/admin' : '/');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleQuickAdminExport = async (format: 'stl' | 'png' | 'svg' | 'json') => {
+    setExportingFormat(format);
+    setPreviewError(null);
+    try {
+      await downloadAdminExportApi(
+        {
+          bounds: lastGeneratedBoundsRef.current,
+          mode: settings.mode,
+          frameSizeId: settings.frameSizeId,
+          woodFinishId: settings.woodFinishId,
+          reliefMaterialId: settings.reliefMaterialId,
+          baseThicknessMm: settings.baseThicknessMm,
+          maxReliefHeightMm: settings.maxReliefHeightMm,
+          exaggeration: settings.exaggeration,
+          smoothing: settings.smoothing,
+          buildingScale: settings.buildingScale,
+          plaqueTitle: settings.plaqueTitle,
+          plaqueSubtitle: settings.plaqueSubtitle,
+          layers: settings.layers,
+          colorStyle: settings.colorStyle,
+          waterCutout: settings.waterCutout,
+          markers: settings.markers,
+        },
+        format
+      );
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : t.previewErrGeneric);
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
+  const canAdminExport =
+    authUser?.role === 'ADMIN' || authUser?.role === 'OPERATOR';
 
   const summaryLine = `${lang === 'sr' ? frame.labelSr : frame.labelEn} · ${lang === 'sr' ? wood.nameSr : wood.nameEn} · ${lang === 'sr' ? material.nameSr : material.nameEn}`;
 
@@ -367,15 +440,31 @@ export default function App() {
         t={t}
         orderCount={orders.length}
         user={authUser}
+        activeView={activeView}
+        onToggleView={handleToggleView}
         onToggleLang={() => setLang((l) => (l === 'sr' ? 'en' : 'sr'))}
         onToggleCurrency={() =>
           setCurrency((c) => (c === 'RSD' ? 'EUR' : 'RSD'))
         }
         onOpenDrawer={() => setDrawerOpen(true)}
         onOpenAuth={handleOpenAuth}
-        onLogout={() => void handleLogout()}
+        onLogout={() => {
+          setActiveView('store');
+          void handleLogout();
+        }}
       />
 
+      {activeView === 'admin' ? (
+        <main>
+          <AdminPortal
+            t={t}
+            currency={currency}
+            user={authUser}
+            onBackToStudio={() => handleToggleView('store')}
+            onOpenAuth={handleOpenAuth}
+          />
+        </main>
+      ) : (
       <main>
         <HeroBanner t={t} />
 
@@ -409,6 +498,10 @@ export default function App() {
                       enforceCityLimit={settings.layers.buildings}
                       frame={frame}
                       isGenerating={isGenerating}
+                      markers={settings.markers}
+                      onMarkersChange={(nextMarkers) =>
+                        updateSettings({ markers: nextMarkers })
+                      }
                       onBoundsChange={handleBoundsChange}
                       onSelectPreset={handleSelectPreset}
                       onPlacePicked={handlePlacePicked}
@@ -424,6 +517,9 @@ export default function App() {
                       previewModel={previewModel}
                       isLoading={isGenerating}
                       errorMessage={previewError}
+                      canAdminExport={canAdminExport}
+                      exportingFormat={exportingFormat}
+                      onAdminExport={(fmt) => void handleQuickAdminExport(fmt)}
                       onToggleFrame={() =>
                         updateSettings({ showFrame: !settings.showFrame })
                       }
@@ -468,6 +564,7 @@ export default function App() {
 
         <WorkshopShowcase lang={lang} t={t} />
       </main>
+      )}
 
       <footer className="site-footer">
         <div className="container footer-inner">
@@ -494,11 +591,13 @@ export default function App() {
         open={drawerOpen}
         t={t}
         currency={currency}
+        user={authUser}
         items={orders}
         onClose={() => setDrawerOpen(false)}
         onRemove={(id) =>
           setOrders((prev) => prev.filter((item) => item.id !== id))
         }
+        onOrderCreated={() => setOrders([])}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   AlertTriangle,
   Box,
+  Download,
   Eye,
   Grid3x3,
   Loader2,
@@ -28,6 +29,9 @@ interface Preview3DProps {
   previewModel: DecodedPreviewModel | null;
   isLoading: boolean;
   errorMessage: string | null;
+  canAdminExport?: boolean;
+  exportingFormat?: 'stl' | 'png' | 'svg' | 'json' | null;
+  onAdminExport?: (format: 'stl' | 'png' | 'svg' | 'json') => void;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
   onToggleColorStyle: () => void;
@@ -110,6 +114,9 @@ export function Preview3D({
   previewModel,
   isLoading,
   errorMessage,
+  canAdminExport = false,
+  exportingFormat = null,
+  onAdminExport,
   onToggleFrame,
   onToggleWireframe,
   onToggleColorStyle,
@@ -329,7 +336,16 @@ export function Preview3D({
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
-      disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat);
+      const markerMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.3,
+        metalness: 0.1,
+        wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
+      });
+      disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat, markerMat);
 
       const previewGroup = new THREE.Group();
       previewGroup.scale.set(longestMm, longestMm, longestMm);
@@ -340,6 +356,7 @@ export function Preview3D({
         [previewModel.waterGeometry, waterMat],
         [previewModel.roadsGeometry, roadMat],
         [previewModel.buildingsGeometry, bldgMat],
+        [previewModel.markersGeometry, markerMat],
       ];
 
       for (const [geom, mat] of parts) {
@@ -554,6 +571,33 @@ export function Preview3D({
           {stats && <span className="source-pill">{stats.sourceLabel}</span>}
         </div>
       </div>
+
+      {canAdminExport && onAdminExport && (
+        <div className="admin-export-strip">
+          <span className="admin-export-label">
+            <Download size={14} />
+            <span>{t.adminQuickExportLabel}</span>
+          </span>
+          <div className="admin-export-btns">
+            {(['stl', 'png', 'svg', 'json'] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                className="tool-chip"
+                disabled={Boolean(exportingFormat)}
+                onClick={() => onAdminExport(fmt)}
+              >
+                {exportingFormat === fmt ? (
+                  <Loader2 size={13} className="spin" />
+                ) : (
+                  <Download size={13} />
+                )}
+                <span>{fmt === 'png' ? '16-bit PNG' : fmt.toUpperCase()}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {stats && (
         <div className="model-stats-grid">

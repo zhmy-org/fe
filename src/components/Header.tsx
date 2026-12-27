@@ -1,4 +1,4 @@
-import { Layers, LogIn, LogOut, ShoppingBag, User } from 'lucide-react';
+import { Layers, LogIn, LogOut, ShieldCheck, ShoppingBag, User } from 'lucide-react';
 import { AuthUser, Currency, Language } from '../types/map';
 import { Dictionary } from '../i18n/translations';
 
@@ -8,6 +8,8 @@ interface HeaderProps {
   t: Dictionary;
   orderCount: number;
   user: AuthUser | null;
+  activeView: 'store' | 'admin';
+  onToggleView: (view: 'store' | 'admin') => void;
   onToggleLang: () => void;
   onToggleCurrency: () => void;
   onOpenDrawer: () => void;
@@ -21,6 +23,8 @@ export function Header({
   t,
   orderCount,
   user,
+  activeView,
+  onToggleView,
   onToggleLang,
   onToggleCurrency,
   onOpenDrawer,
@@ -68,6 +72,17 @@ export function Header({
             <span className="sep">/</span>
             <span className={currency === 'EUR' ? 'active' : ''}>EUR</span>
           </button>
+
+          {user && (user.role === 'ADMIN' || user.role === 'OPERATOR') && (
+            <button
+              type="button"
+              className={`btn-auth-nav ${activeView === 'admin' ? 'active' : ''}`}
+              onClick={() => onToggleView(activeView === 'admin' ? 'store' : 'admin')}
+            >
+              <ShieldCheck size={15} />
+              <span>{t.adminNavBtn}</span>
+            </button>
+          )}
 
           {user ? (
             <div className="header-user-group">
