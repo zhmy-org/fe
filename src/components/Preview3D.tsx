@@ -321,29 +321,37 @@ export function Preview3D({
         shadowSide: THREE.FrontSide,
       });
       const waterMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#2a7ab8' : material.waterHex,
-        roughness: isNatural ? 0.16 : 0.38,
-        metalness: isNatural ? 0.15 : 0.08,
+        color: isNatural ? '#2a7ab8' : material.hex,
+        roughness: isNatural ? 0.16 : material.roughness,
+        metalness: isNatural ? 0.15 : 0.03,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
       const parkMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#5a8f54' : material.parkHex,
-        roughness: 0.85,
+        color: isNatural ? '#5a8f54' : material.hex,
+        roughness: isNatural ? 0.85 : material.roughness,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
       const roadMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#5e646c' : material.roadHex,
+        color: isNatural
+          ? '#5e646c'
+          : settings.filamentColorCount >= 2
+            ? settings.roadColorHex
+            : material.hex,
         roughness: 0.74,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
       const bldgMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#9ea4ac' : material.hex,
+        color: isNatural
+          ? '#9ea4ac'
+          : settings.filamentColorCount >= 3
+            ? settings.buildingColorHex
+            : material.hex,
         roughness: Math.max(0.45, material.roughness - 0.12),
         metalness: 0.04,
         wireframe: settings.wireframe,

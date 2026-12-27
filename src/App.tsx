@@ -74,6 +74,9 @@ const INITIAL_SETTINGS: FabricationSettings = {
   customPlatesY: 2,
   markerMount: 'socket',
   mapProvider: 'overture',
+  filamentColorCount: 2,
+  roadColorHex: '#cfa247',
+  buildingColorHex: '#f4f1ea',
 };
 
 export default function App() {
@@ -207,6 +210,9 @@ export default function App() {
             customPlatesY: s.customPlatesY,
             markerMount: s.markerMount,
             mapProvider: s.mapProvider,
+            filamentColorCount: s.filamentColorCount,
+            roadColorHex: s.roadColorHex,
+            buildingColorHex: s.buildingColorHex,
           },
           controller.signal
         );
@@ -396,6 +402,9 @@ export default function App() {
       customPlatesY: settings.customPlatesY,
       markerMount: settings.markerMount,
       mapProvider: settings.mapProvider,
+      filamentColorCount: settings.filamentColorCount,
+      roadColorHex: settings.roadColorHex,
+      buildingColorHex: settings.buildingColorHex,
     };
     const item: OrderItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -443,6 +452,9 @@ export default function App() {
     customPlatesY: settings.customPlatesY,
     markerMount: settings.markerMount,
     mapProvider: settings.mapProvider,
+    filamentColorCount: settings.filamentColorCount,
+    roadColorHex: settings.roadColorHex,
+    buildingColorHex: settings.buildingColorHex,
   });
 
   const handleQuickAdminExport = async (

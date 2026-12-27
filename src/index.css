@@ -834,6 +834,60 @@ input {
   gap: 0.45rem;
 }
 
+.color-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.color-mode-grid .mode-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.52rem 0.35rem;
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+.accent-picker-block {
+  margin-top: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.accent-picker-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.accent-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.accent-swatch-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(25, 30, 26, 0.2);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.accent-swatch-btn:hover {
+  transform: scale(1.08);
+}
+
+.accent-swatch-btn.active {
+  border-color: var(--pine);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--pine);
+}
+
 .fallback-banner {
   display: flex;
   align-items: center;

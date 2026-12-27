@@ -189,6 +189,11 @@ export interface Dictionary {
   customPlatesRows: string;
   customPlatesInsert: string;
   customPlatesOuter: string;
+  colorMode1: string;
+  colorMode2: string;
+  colorMode3: string;
+  roadColorLabel: string;
+  buildingColorLabel: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -400,6 +405,11 @@ export const translations: Record<Language, Dictionary> = {
     customPlatesRows: 'Redovi',
     customPlatesInsert: 'Umetak',
     customPlatesOuter: 'Ram',
+    colorMode1: '1 boja',
+    colorMode2: '2 boje',
+    colorMode3: '3 boje',
+    roadColorLabel: 'Boja ulica',
+    buildingColorLabel: 'Boja zgrada',
   },
   en: {
     brandTagline: 'Wood · 3D Print · CNC · Serbia',
@@ -609,5 +619,10 @@ export const translations: Record<Language, Dictionary> = {
     customPlatesRows: 'Rows',
     customPlatesInsert: 'Insert',
     customPlatesOuter: 'Outer',
+    colorMode1: '1 Color',
+    colorMode2: '2 Colors',
+    colorMode3: '3 Colors',
+    roadColorLabel: 'Roads Color',
+    buildingColorLabel: 'Buildings Color',
   },
 };

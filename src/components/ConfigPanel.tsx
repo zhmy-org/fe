@@ -19,6 +19,7 @@ import {
 } from '../types/map';
 import { Dictionary, formatPrice } from '../i18n/translations';
 import {
+  FILAMENT_ACCENT_COLORS,
   FRAME_SIZES,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
@@ -114,27 +115,92 @@ export function ConfigPanel({
         )}
       </div>
 
-      {/* Preview Coloring Mode (SIG-004) */}
+      {/* Preview Coloring Mode (1 / 2 / 3 filament colors + Natural Colors) */}
       <div className="field-block">
         <label className="field-label">{t.colorStyleLabel}</label>
-        <div className="color-style-row">
+        <div className="color-mode-grid">
+          <button
+            type="button"
+            className={`mode-btn ${
+              settings.colorStyle === 'material' && settings.filamentColorCount === 1
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => onChange({ colorStyle: 'material', filamentColorCount: 1 })}
+          >
+            <strong>{t.colorMode1}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${
+              settings.colorStyle === 'material' && settings.filamentColorCount === 2
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => onChange({ colorStyle: 'material', filamentColorCount: 2 })}
+          >
+            <strong>{t.colorMode2}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${
+              settings.colorStyle === 'material' && settings.filamentColorCount === 3
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => onChange({ colorStyle: 'material', filamentColorCount: 3 })}
+          >
+            <strong>{t.colorMode3}</strong>
+          </button>
           <button
             type="button"
             className={`mode-btn ${settings.colorStyle === 'natural' ? 'active' : ''}`}
             onClick={() => onChange({ colorStyle: 'natural' })}
           >
-            <Palette size={16} />
+            <Palette size={14} />
             <strong>{t.colorStyleNatural}</strong>
           </button>
-          <button
-            type="button"
-            className={`mode-btn ${settings.colorStyle === 'material' ? 'active' : ''}`}
-            onClick={() => onChange({ colorStyle: 'material' })}
-          >
-            <Sliders size={16} />
-            <strong>{t.colorStyleMaterial}</strong>
-          </button>
         </div>
+
+        {settings.colorStyle === 'material' && settings.filamentColorCount >= 2 && (
+          <div className="accent-picker-block">
+            <span className="accent-picker-label">{t.roadColorLabel}</span>
+            <div className="accent-swatch-row">
+              {FILAMENT_ACCENT_COLORS.map((c) => (
+                <button
+                  key={`road-${c.id}`}
+                  type="button"
+                  className={`accent-swatch-btn ${
+                    settings.roadColorHex.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={lang === 'sr' ? c.nameSr : c.nameEn}
+                  onClick={() => onChange({ roadColorHex: c.hex })}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {settings.colorStyle === 'material' && settings.filamentColorCount === 3 && (
+          <div className="accent-picker-block">
+            <span className="accent-picker-label">{t.buildingColorLabel}</span>
+            <div className="accent-swatch-row">
+              {FILAMENT_ACCENT_COLORS.map((c) => (
+                <button
+                  key={`bldg-${c.id}`}
+                  type="button"
+                  className={`accent-swatch-btn ${
+                    settings.buildingColorHex.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={lang === 'sr' ? c.nameSr : c.nameEn}
+                  onClick={() => onChange({ buildingColorHex: c.hex })}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Frame Size */}

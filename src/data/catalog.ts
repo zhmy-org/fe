@@ -137,6 +137,24 @@ export function getMarkerSocketSpec(frame: FrameSize): MarkerSocketSpec {
   };
 }
 
+export interface FilamentAccentColor {
+  id: string;
+  nameSr: string;
+  nameEn: string;
+  hex: string;
+}
+
+export const FILAMENT_ACCENT_COLORS: FilamentAccentColor[] = [
+  { id: 'ivory', nameSr: 'Mat Bela', nameEn: 'Matte Ivory', hex: '#f4f1ea' },
+  { id: 'charcoal', nameSr: 'Antracit', nameEn: 'Charcoal', hex: '#2c3035' },
+  { id: 'gold', nameSr: 'Zlatna', nameEn: 'Gold', hex: '#cfa247' },
+  { id: 'terracotta', nameSr: 'Terakota', nameEn: 'Terracotta', hex: '#c85a32' },
+  { id: 'pine', nameSr: 'Bor Zelena', nameEn: 'Pine Green', hex: '#395744' },
+  { id: 'navy', nameSr: 'Teget', nameEn: 'Navy Blue', hex: '#3f5e7a' },
+  { id: 'sand', nameSr: 'Pesak', nameEn: 'Sand', hex: '#d9c7a8' },
+  { id: 'bordeaux', nameSr: 'Bordo', nameEn: 'Bordeaux', hex: '#b53831' },
+];
+
 export const WOOD_FINISHES: WoodFinish[] = [
   {
     id: 'oak',
