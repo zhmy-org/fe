@@ -140,6 +140,55 @@ export interface Dictionary {
   colorStyleMaterial: string;
   naturalColorsToggle: string;
   generatingUnified: string;
+  markersLabel: string;
+  markerPlaceBtn: string;
+  markerClickMapHint: string;
+  markerCenterBtn: string;
+  checkoutTitle: string;
+  checkoutNamePlaceholder: string;
+  checkoutPhonePlaceholder: string;
+  checkoutAddressPlaceholder: string;
+  checkoutNotePlaceholder: string;
+  checkoutSubmitBtn: string;
+  orderSuccessTitle: string;
+  orderSuccessDesc: string;
+  orderCloseBtn: string;
+  adminNavBtn: string;
+  adminTitle: string;
+  adminRefreshBtn: string;
+  adminBackBtn: string;
+  adminSignInRequired: string;
+  adminForbiddenTitle: string;
+  adminForbiddenDesc: string;
+  adminBackendStatus: string;
+  adminOrdersTotal: string;
+  adminInProduction: string;
+  adminShipped: string;
+  adminSearchPlaceholder: string;
+  adminOrdersListTitle: string;
+  adminNoOrders: string;
+  adminSelectOrderHint: string;
+  adminItemsTitle: string;
+  adminTransitionTitle: string;
+  adminNotePlaceholder: string;
+  adminTrackingPlaceholder: string;
+  adminHistoryTitle: string;
+  adminDownloaded: string;
+  adminQuickExportLabel: string;
+  printCheckBtn: string;
+  printCheckSupportFree: string;
+  printCheckBridgesOnly: string;
+  printCheckOverhangsFound: string;
+  printCheckNonBridgeCount: string;
+  printCheckBridgeCount: string;
+  markerMountSocket: string;
+  markerMountRaised: string;
+  markerMountHint: string;
+  pinsStlBtn: string;
+  customPlatesCols: string;
+  customPlatesRows: string;
+  customPlatesInsert: string;
+  customPlatesOuter: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -302,6 +351,55 @@ export const translations: Record<Language, Dictionary> = {
     colorStyleMaterial: 'Jedan materijal',
     naturalColorsToggle: 'Prirodne boje',
     generatingUnified: 'Generišem reljef i gradske slojeve...',
+    markersLabel: 'Ikone / Markeri',
+    markerPlaceBtn: 'Postavi na mapu',
+    markerClickMapHint: 'Klikni na mapu...',
+    markerCenterBtn: 'U centar',
+    checkoutTitle: 'Podaci za dostavu',
+    checkoutNamePlaceholder: 'Ime i prezime',
+    checkoutPhonePlaceholder: 'Telefon (+381...)',
+    checkoutAddressPlaceholder: 'Ulica, broj i grad',
+    checkoutNotePlaceholder: 'Napomena za radionicu (opciono)',
+    checkoutSubmitBtn: 'Pošalji porudžbinu',
+    orderSuccessTitle: 'Porudžbina je zabeležena!',
+    orderSuccessDesc: 'Sačuvaj broj porudžbine — radionica će potvrditi detalje i rok izrade.',
+    orderCloseBtn: 'Zatvori',
+    adminNavBtn: 'Admin',
+    adminTitle: 'Admin Portal — Radionica & Porudžbine',
+    adminRefreshBtn: 'Osveži',
+    adminBackBtn: 'Nazad u Studio',
+    adminSignInRequired: 'Prijavi se kao ADMIN ili OPERATOR da pristupiš portalu radionice.',
+    adminForbiddenTitle: 'Pristup odbijen',
+    adminForbiddenDesc: 'Ova stranica je dostupna isključivo osoblju radionice (ADMIN / OPERATOR).',
+    adminBackendStatus: 'Backend & Obrada',
+    adminOrdersTotal: 'Ukupno porudžbina',
+    adminInProduction: 'U izradi',
+    adminShipped: 'Poslato / Isporučeno',
+    adminSearchPlaceholder: 'Pretraži broj, kupca, email...',
+    adminOrdersListTitle: 'Porudžbine',
+    adminNoOrders: 'Nema porudžbina za izabrani filter.',
+    adminSelectOrderHint: 'Izaberi porudžbinu sa leve strane za detalje i preuzimanje fajlova.',
+    adminItemsTitle: 'Stavke & Produkcijski fajlovi',
+    adminTransitionTitle: 'Promeni status porudžbine',
+    adminNotePlaceholder: 'Interna napomena (opciono)',
+    adminTrackingPlaceholder: 'Tracking kod (opciono)',
+    adminHistoryTitle: 'Istorija promena',
+    adminDownloaded: 'Preuzeto',
+    adminQuickExportLabel: 'Admin izvoz:',
+    printCheckBtn: 'Provera štampe',
+    printCheckSupportFree: '0 non-bridge prepusta · Bez potpore',
+    printCheckBridgesOnly: 'Potpora potrebna samo ispod mostova',
+    printCheckOverhangsFound: 'Nađeno {count} non-bridge prepusta',
+    printCheckNonBridgeCount: 'non-bridge',
+    printCheckBridgeCount: 'mostovi',
+    markerMountSocket: 'Rupa za pin',
+    markerMountRaised: 'Ugrađen pin',
+    markerMountHint: 'Prebaci između rupe za lepljenje pina (bez potpore) i pina ugrađenog u mapu',
+    pinsStlBtn: 'Pins STL',
+    customPlatesCols: 'Kolone',
+    customPlatesRows: 'Redovi',
+    customPlatesInsert: 'Umetak',
+    customPlatesOuter: 'Ram',
   },
   en: {
     brandTagline: 'Wood · 3D Print · CNC · Serbia',
@@ -462,5 +560,54 @@ export const translations: Record<Language, Dictionary> = {
     colorStyleMaterial: 'Single Material',
     naturalColorsToggle: 'Natural Colors',
     generatingUnified: 'Generating terrain & city layers...',
+    markersLabel: 'Icon Markers',
+    markerPlaceBtn: 'Place on map',
+    markerClickMapHint: 'Click map...',
+    markerCenterBtn: 'At center',
+    checkoutTitle: 'Shipping Details',
+    checkoutNamePlaceholder: 'Full name',
+    checkoutPhonePlaceholder: 'Phone (+381...)',
+    checkoutAddressPlaceholder: 'Street, number & city',
+    checkoutNotePlaceholder: 'Note for workshop (optional)',
+    checkoutSubmitBtn: 'Submit Order',
+    orderSuccessTitle: 'Order submitted!',
+    orderSuccessDesc: 'Save your order number — the workshop will confirm fabrication and delivery.',
+    orderCloseBtn: 'Close',
+    adminNavBtn: 'Admin',
+    adminTitle: 'Admin Portal — Workshop & Orders',
+    adminRefreshBtn: 'Refresh',
+    adminBackBtn: 'Back to Studio',
+    adminSignInRequired: 'Sign in as ADMIN or OPERATOR to access the workshop portal.',
+    adminForbiddenTitle: 'Access Denied',
+    adminForbiddenDesc: 'This area is restricted to workshop staff (ADMIN / OPERATOR).',
+    adminBackendStatus: 'Backend & Worker',
+    adminOrdersTotal: 'Total Orders',
+    adminInProduction: 'In Fabrication',
+    adminShipped: 'Shipped / Delivered',
+    adminSearchPlaceholder: 'Search order #, buyer, email...',
+    adminOrdersListTitle: 'Orders',
+    adminNoOrders: 'No orders match the current filter.',
+    adminSelectOrderHint: 'Select an order on the left to inspect details and download files.',
+    adminItemsTitle: 'Items & Fabrication Files',
+    adminTransitionTitle: 'Transition Status',
+    adminNotePlaceholder: 'Internal note (optional)',
+    adminTrackingPlaceholder: 'Tracking code (optional)',
+    adminHistoryTitle: 'Audit History',
+    adminDownloaded: 'Downloaded',
+    adminQuickExportLabel: 'Admin Export:',
+    printCheckBtn: 'Print Check',
+    printCheckSupportFree: '0 non-bridge overhangs · Support-free',
+    printCheckBridgesOnly: 'Supports needed under bridges only',
+    printCheckOverhangsFound: '{count} non-bridge overhang(s) detected',
+    printCheckNonBridgeCount: 'non-bridge',
+    printCheckBridgeCount: 'bridges',
+    markerMountSocket: 'Socket',
+    markerMountRaised: 'Raised',
+    markerMountHint: 'Toggle between glue-in pin socket hole (no purge tower) and raised marker',
+    pinsStlBtn: 'Pins STL',
+    customPlatesCols: 'Cols',
+    customPlatesRows: 'Rows',
+    customPlatesInsert: 'Insert',
+    customPlatesOuter: 'Outer',
   },
 };

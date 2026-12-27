@@ -4,20 +4,25 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   AlertTriangle,
   Box,
+  CheckCircle2,
+  Download,
   Eye,
   Grid3x3,
   Loader2,
   Palette,
   RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   FabricationSettings,
   FrameSize,
+  PrintabilityReport,
   ReliefMaterial,
   WoodFinish,
 } from '../types/map';
 import { Dictionary } from '../i18n/translations';
 import { DecodedPreviewModel } from '../services/previewDecoder';
+import { getMarkerSocketSpec } from '../data/catalog';
 
 interface Preview3DProps {
   t: Dictionary;
@@ -28,6 +33,13 @@ interface Preview3DProps {
   previewModel: DecodedPreviewModel | null;
   isLoading: boolean;
   errorMessage: string | null;
+  canAdminExport?: boolean;
+  exportingFormat?: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null;
+  checkingPrintability?: boolean;
+  printabilityReport?: PrintabilityReport | null;
+  onAdminExport?: (format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
+  onToggleMarkerMount?: () => void;
+  onCheckPrintability?: () => void;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
   onToggleColorStyle: () => void;
@@ -110,6 +122,13 @@ export function Preview3D({
   previewModel,
   isLoading,
   errorMessage,
+  canAdminExport = false,
+  exportingFormat = null,
+  checkingPrintability = false,
+  printabilityReport = null,
+  onAdminExport,
+  onToggleMarkerMount,
+  onCheckPrintability,
   onToggleFrame,
   onToggleWireframe,
   onToggleColorStyle,
@@ -329,7 +348,16 @@ export function Preview3D({
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
-      disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat);
+      const markerMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.3,
+        metalness: 0.1,
+        wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
+      });
+      disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat, markerMat);
 
       const previewGroup = new THREE.Group();
       previewGroup.scale.set(longestMm, longestMm, longestMm);
@@ -340,6 +368,7 @@ export function Preview3D({
         [previewModel.waterGeometry, waterMat],
         [previewModel.roadsGeometry, roadMat],
         [previewModel.buildingsGeometry, bldgMat],
+        [previewModel.markersGeometry, markerMat],
       ];
 
       for (const [geom, mat] of parts) {
@@ -554,6 +583,109 @@ export function Preview3D({
           {stats && <span className="source-pill">{stats.sourceLabel}</span>}
         </div>
       </div>
+
+      {canAdminExport && onAdminExport && (
+        <div className="admin-export-strip">
+          <div className="admin-export-row">
+            <span className="admin-export-label">
+              <Download size={14} />
+              <span>{t.adminQuickExportLabel}</span>
+            </span>
+            <div className="admin-export-btns">
+              {onCheckPrintability && (
+                <button
+                  type="button"
+                  className="tool-chip active"
+                  disabled={checkingPrintability || Boolean(exportingFormat)}
+                  onClick={onCheckPrintability}
+                >
+                  {checkingPrintability ? (
+                    <Loader2 size={13} className="spin" />
+                  ) : (
+                    <ShieldCheck size={13} />
+                  )}
+                  <span>{t.printCheckBtn}</span>
+                </button>
+              )}
+              {onToggleMarkerMount && (
+                <button
+                  type="button"
+                  className={`tool-chip ${(settings.markerMount ?? 'socket') === 'socket' ? 'active' : ''}`}
+                  onClick={onToggleMarkerMount}
+                  title={t.markerMountHint}
+                >
+                  <span>
+                    {(settings.markerMount ?? 'socket') === 'socket'
+                      ? `${t.markerMountSocket} (Ø${getMarkerSocketSpec(frame).pegDiameterMm.toFixed(1)})`
+                      : t.markerMountRaised}
+                  </span>
+                </button>
+              )}
+              {(['stl', 'pins-stl', 'png', 'svg', 'json'] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  className="tool-chip"
+                  disabled={
+                    Boolean(exportingFormat) ||
+                    (fmt === 'pins-stl' && settings.markers.length === 0)
+                  }
+                  onClick={() => onAdminExport(fmt)}
+                >
+                  {exportingFormat === fmt ? (
+                    <Loader2 size={13} className="spin" />
+                  ) : (
+                    <Download size={13} />
+                  )}
+                  <span>
+                    {fmt === 'png'
+                      ? '16-bit PNG'
+                      : fmt === 'pins-stl'
+                        ? t.pinsStlBtn
+                        : fmt.toUpperCase()}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {printabilityReport && (
+            <div
+              className={`printability-summary ${
+                printabilityReport.isSupportFreeNonBridge ? 'ok' : 'warn'
+              }`}
+            >
+              <span className="printability-status">
+                {printabilityReport.isSupportFreeNonBridge ? (
+                  <CheckCircle2 size={14} />
+                ) : (
+                  <AlertTriangle size={14} />
+                )}
+                <strong>
+                  {printabilityReport.isSupportFreeNonBridge
+                    ? printabilityReport.hasBridgeSpansOverCutout
+                      ? t.printCheckBridgesOnly
+                      : t.printCheckSupportFree
+                    : t.printCheckOverhangsFound.replace(
+                        '{count}',
+                        String(printabilityReport.nonBridgeOverhangTriangles)
+                      )}
+                </strong>
+              </span>
+              <span className="printability-meta">
+                Z: {printabilityReport.minZMm.toFixed(2)}–
+                {printabilityReport.maxZMm.toFixed(2)} mm ·{' '}
+                {printabilityReport.totalTriangles.toLocaleString('en-US')} tris ·{' '}
+                {t.printCheckNonBridgeCount}:{' '}
+                {printabilityReport.nonBridgeOverhangTriangles}
+                {printabilityReport.hasBridgeSpansOverCutout
+                  ? ` · ${t.printCheckBridgeCount}: ${printabilityReport.bridgeOverhangTriangles}`
+                  : ''}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {stats && (
         <div className="model-stats-grid">

@@ -3,6 +3,36 @@ export type Currency = 'RSD' | 'EUR';
 export type MapMode = 'terrain' | 'city';
 export type ColorStyle = 'material' | 'natural';
 export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
+export type MarkerIconId = 'pin' | 'home' | 'heart' | 'star' | 'flag' | 'anchor';
+export type MarkerMount = 'socket' | 'raised';
+
+export interface MarkerSocketSpec {
+  tier: 'small' | 'large';
+  pegDiameterMm: number;
+  holeDiameterMm: number;
+  pegLengthMm: number;
+}
+
+export interface MapMarker {
+  id: string;
+  icon: MarkerIconId;
+  lat: number;
+  lng: number;
+  color: string;
+  sizeMm: number;
+  heightMm: number;
+  label?: string;
+}
+
+export type OrderStatus =
+  | 'NEW'
+  | 'CONFIRMED'
+  | 'READY_FOR_FABRICATION'
+  | 'IN_FABRICATION'
+  | 'PACKED'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED';
 
 export interface AuthUser {
   id: string;
@@ -43,6 +73,9 @@ export interface FrameSize {
   depthMm: number;
   /** Base price in Serbian Dinars (RSD) */
   priceRsd: number;
+  platesX?: number;
+  platesY?: number;
+  isCustom?: boolean;
 }
 
 export interface WoodFinish {
@@ -106,6 +139,11 @@ export interface FabricationSettings {
   colorStyle: ColorStyle;
   /** When true, cut water areas through so a glossy backing layer sits beneath */
   waterCutout: boolean;
+  /** Custom predefined POI icon markers placed on the map (max 5) */
+  markers: MapMarker[];
+  customPlatesX?: number;
+  customPlatesY?: number;
+  markerMount?: MarkerMount;
 }
 
 export interface Tier1PreviewLayer {
@@ -144,6 +182,7 @@ export interface Tier1PreviewResponse {
     parks: Tier1PreviewLayer;
     roads: Tier1PreviewLayer;
     buildings: Tier1PreviewLayer;
+    markers?: Tier1PreviewLayer;
   };
 }
 
@@ -163,6 +202,10 @@ export interface MapPreviewRequest {
   layers: MapLayers;
   colorStyle: ColorStyle;
   waterCutout: boolean;
+  markers?: MapMarker[];
+  customPlatesX?: number;
+  customPlatesY?: number;
+  markerMount?: MarkerMount;
 }
 
 export interface OrderItem {
@@ -177,4 +220,70 @@ export interface OrderItem {
   bounds: GeoBounds;
   priceRsd: number;
   dimensionsMm: string;
+  mapConfig: MapPreviewRequest;
+}
+
+export interface AdminOrderItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  mode: MapMode;
+  frameSizeLabel: string;
+  woodFinishLabel: string;
+  materialLabel: string;
+  dimensionsMm: string;
+  priceRsd: number;
+  mapConfig: MapPreviewRequest;
+}
+
+export interface OrderStatusEvent {
+  id: string;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  actorEmail: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface AdminOrder {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  userId: string | null;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  shippingAddress: string;
+  customerNote: string;
+  currency: Currency;
+  totalRsd: number;
+  trackingCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: AdminOrderItem[];
+  statusEvents: OrderStatusEvent[];
+}
+
+export type OrderCounts = Record<OrderStatus | 'ALL', number>;
+
+export interface AdminStatusSummary {
+  service: string;
+  store: string;
+  uptimeSec: number;
+  counts: OrderCounts;
+  jobPrepWorker: {
+    status: string;
+    note: string;
+  };
+}
+
+export interface PrintabilityReport {
+  isSupportFreeNonBridge: boolean;
+  totalTriangles: number;
+  minZMm: number;
+  maxZMm: number;
+  nonBridgeOverhangTriangles: number;
+  bridgeOverhangTriangles: number;
+  hasBridgeSpansOverCutout: boolean;
+  warnings: string[];
 }

@@ -1,55 +1,141 @@
-import { FrameSize, MapPreset, ReliefMaterial, WoodFinish } from '../types/map';
+import { FrameSize, MapPreset, MarkerSocketSpec, ReliefMaterial, WoodFinish } from '../types/map';
+
+export const X2D_TILE_MM = 240;
 
 export const FRAME_SIZES: FrameSize[] = [
   {
     id: '20x20',
-    labelSr: '20 × 20 cm (Kvadrat S)',
-    labelEn: '20 × 20 cm (Square S)',
-    outerWidthMm: 220,
-    outerHeightMm: 220,
-    innerWidthMm: 180,
-    innerHeightMm: 180,
-    borderMm: 20,
+    labelSr: '20 × 20 cm (Sto S)',
+    labelEn: '20 × 20 cm (Desk S)',
+    outerWidthMm: 200,
+    outerHeightMm: 200,
+    innerWidthMm: 150,
+    innerHeightMm: 150,
+    borderMm: 25,
     depthMm: 26,
-    priceRsd: 4900,
+    priceRsd: 3900,
+    platesX: 1,
+    platesY: 1,
   },
   {
     id: '30x30',
-    labelSr: '30 × 30 cm (Kvadrat M)',
-    labelEn: '30 × 30 cm (Square M)',
-    outerWidthMm: 320,
-    outerHeightMm: 320,
-    innerWidthMm: 270,
-    innerHeightMm: 270,
-    borderMm: 25,
+    labelSr: '30 × 30 cm (X2D M)',
+    labelEn: '30 × 30 cm (X2D M)',
+    outerWidthMm: 300,
+    outerHeightMm: 300,
+    innerWidthMm: 240,
+    innerHeightMm: 240,
+    borderMm: 30,
     depthMm: 30,
-    priceRsd: 7900,
+    priceRsd: 7500,
+    platesX: 1,
+    platesY: 1,
   },
   {
-    id: '30x40',
-    labelSr: '30 × 40 cm (Panorama)',
-    labelEn: '30 × 40 cm (Landscape)',
-    outerWidthMm: 420,
-    outerHeightMm: 320,
-    innerWidthMm: 370,
-    innerHeightMm: 270,
-    borderMm: 25,
-    depthMm: 30,
-    priceRsd: 9800,
+    id: '54x30',
+    labelSr: '54 × 30 cm (Panorama · 2 ploče)',
+    labelEn: '54 × 30 cm (Panorama · 2 plates)',
+    outerWidthMm: 540,
+    outerHeightMm: 300,
+    innerWidthMm: 480,
+    innerHeightMm: 240,
+    borderMm: 30,
+    depthMm: 32,
+    priceRsd: 13500,
+    platesX: 2,
+    platesY: 1,
   },
   {
-    id: '40x50',
-    labelSr: '40 × 50 cm (Galerija L)',
-    labelEn: '40 × 50 cm (Gallery L)',
-    outerWidthMm: 520,
-    outerHeightMm: 420,
-    innerWidthMm: 460,
-    innerHeightMm: 360,
+    id: '54x54',
+    labelSr: '54 × 54 cm (Galerija · 4 ploče)',
+    labelEn: '54 × 54 cm (Gallery · 4 plates)',
+    outerWidthMm: 540,
+    outerHeightMm: 540,
+    innerWidthMm: 480,
+    innerHeightMm: 480,
     borderMm: 30,
     depthMm: 34,
-    priceRsd: 13900,
+    priceRsd: 24500,
+    platesX: 2,
+    platesY: 2,
+  },
+  {
+    id: 'custom',
+    labelSr: 'Prilagođeno (3×2 ploče)',
+    labelEn: 'Custom (3×2 plates)',
+    outerWidthMm: 780,
+    outerHeightMm: 540,
+    innerWidthMm: 720,
+    innerHeightMm: 480,
+    borderMm: 30,
+    depthMm: 34,
+    priceRsd: 39000,
+    platesX: 3,
+    platesY: 2,
+    isCustom: true,
   },
 ];
+
+function clampInt(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+export function resolveFrameSize(
+  id: string,
+  customPlatesX?: number,
+  customPlatesY?: number
+): FrameSize {
+  if (id === 'custom') {
+    const cols = clampInt(customPlatesX ?? 3, 1, 8);
+    const rows = clampInt(customPlatesY ?? 2, 1, 8);
+    const innerWidthMm = cols * X2D_TILE_MM;
+    const innerHeightMm = rows * X2D_TILE_MM;
+    const plateCount = cols * rows;
+    const borderMm = plateCount >= 9 ? 40 : 30;
+    const outerWidthMm = innerWidthMm + borderMm * 2;
+    const outerHeightMm = innerHeightMm + borderMm * 2;
+    const depthMm = plateCount >= 9 ? 40 : 34;
+    const priceRsd = plateCount * 6200 + 1800;
+    const outerWcm = outerWidthMm / 10;
+    const outerHcm = outerHeightMm / 10;
+    return {
+      id: 'custom',
+      labelSr: `${outerWcm} × ${outerHcm} cm (${cols}×${rows} ploča)`,
+      labelEn: `${outerWcm} × ${outerHcm} cm (${cols}×${rows} plates)`,
+      outerWidthMm,
+      outerHeightMm,
+      innerWidthMm,
+      innerHeightMm,
+      borderMm,
+      depthMm,
+      priceRsd,
+      platesX: cols,
+      platesY: rows,
+      isCustom: true,
+    };
+  }
+
+  const normalizedId =
+    id === '30x40' ? '54x30' : id === '40x50' ? '54x54' : id;
+  return FRAME_SIZES.find((f) => f.id === normalizedId) ?? FRAME_SIZES[1];
+}
+
+export function getMarkerSocketSpec(frame: FrameSize): MarkerSocketSpec {
+  if (Math.max(frame.innerWidthMm, frame.innerHeightMm) >= 360) {
+    return {
+      tier: 'large',
+      pegDiameterMm: 4.0,
+      holeDiameterMm: 4.35,
+      pegLengthMm: 4.5,
+    };
+  }
+  return {
+    tier: 'small',
+    pegDiameterMm: 3.0,
+    holeDiameterMm: 3.35,
+    pegLengthMm: 3.5,
+  };
+}
 
 export const WOOD_FINISHES: WoodFinish[] = [
   {

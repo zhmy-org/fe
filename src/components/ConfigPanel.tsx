@@ -22,6 +22,7 @@ import {
   FRAME_SIZES,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
+  resolveFrameSize,
 } from '../data/catalog';
 
 interface ConfigPanelProps {
@@ -140,21 +141,89 @@ export function ConfigPanel({
       <div className="field-block">
         <label className="field-label">{t.frameSizeLabel}</label>
         <div className="size-grid">
-          {FRAME_SIZES.map((fs) => (
-            <button
-              key={fs.id}
-              type="button"
-              className={`size-btn ${settings.frameSizeId === fs.id ? 'active' : ''}`}
-              onClick={() => onChange({ frameSizeId: fs.id })}
-            >
-              <strong>{lang === 'sr' ? fs.labelSr : fs.labelEn}</strong>
-              <span className="size-meta">
-                {fs.innerWidthMm}×{fs.innerHeightMm} mm ·{' '}
-                {formatPrice(fs.priceRsd, currency)}
-              </span>
-            </button>
-          ))}
+          {FRAME_SIZES.map((rawFs) => {
+            const fs =
+              rawFs.id === 'custom'
+                ? resolveFrameSize(
+                    'custom',
+                    settings.customPlatesX,
+                    settings.customPlatesY
+                  )
+                : rawFs;
+            return (
+              <button
+                key={fs.id}
+                type="button"
+                className={`size-btn ${settings.frameSizeId === fs.id ? 'active' : ''}`}
+                onClick={() => onChange({ frameSizeId: fs.id })}
+              >
+                <strong>{lang === 'sr' ? fs.labelSr : fs.labelEn}</strong>
+                <span className="size-meta">
+                  {fs.innerWidthMm}×{fs.innerHeightMm} mm ·{' '}
+                  {formatPrice(fs.priceRsd, currency)}
+                </span>
+              </button>
+            );
+          })}
         </div>
+
+        {settings.frameSizeId === 'custom' && (() => {
+          const cf = resolveFrameSize(
+            'custom',
+            settings.customPlatesX,
+            settings.customPlatesY
+          );
+          const cols = cf.platesX ?? 3;
+          const rows = cf.platesY ?? 2;
+          return (
+            <div className="custom-plates-box">
+              <div className="custom-plates-controls">
+                <label>
+                  <span>{t.customPlatesCols}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={cols}
+                    onChange={(e) =>
+                      onChange({
+                        customPlatesX: Math.max(
+                          1,
+                          Math.min(8, Number(e.target.value) || 1)
+                        ),
+                      })
+                    }
+                  />
+                </label>
+                <span className="custom-plates-x">×</span>
+                <label>
+                  <span>{t.customPlatesRows}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={rows}
+                    onChange={(e) =>
+                      onChange({
+                        customPlatesY: Math.max(
+                          1,
+                          Math.min(8, Number(e.target.value) || 1)
+                        ),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <p className="custom-plates-summary">
+                {cols * rows}× X2D (240 mm) · {t.customPlatesInsert}:{' '}
+                {cf.innerWidthMm / 10}×{cf.innerHeightMm / 10} cm ·{' '}
+                {t.customPlatesOuter}: {cf.outerWidthMm / 10}×
+                {cf.outerHeightMm / 10} cm ·{' '}
+                <strong>{formatPrice(cf.priceRsd, currency)}</strong>
+              </p>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Wood Species */}

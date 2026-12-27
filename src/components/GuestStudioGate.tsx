@@ -24,7 +24,7 @@ const SHOWCASE_ART: Array<{
   },
   {
     presetId: 'beograd',
-    frameId: '30x40',
+    frameId: '54x30',
     woodId: 'walnut',
     gradient: 'linear-gradient(135deg, #1767a3 0%, #1767a3 28%, #5a8f54 30%, #d4d3ce 55%, #9ea4ac 100%)',
   },
@@ -36,7 +36,7 @@ const SHOWCASE_ART: Array<{
   },
   {
     presetId: 'novi-sad',
-    frameId: '40x50',
+    frameId: '54x54',
     woodId: 'charcoal',
     gradient: 'linear-gradient(130deg, #2a7ab8 0%, #2a7ab8 20%, #d4d3ce 24%, #8d9b72 60%, #9ea4ac 100%)',
   },

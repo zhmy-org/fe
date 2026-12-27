@@ -1,4 +1,15 @@
-import { AuthUser, MapPreviewRequest, Tier1PreviewResponse } from '../types/map';
+import {
+  AdminOrder,
+  AdminStatusSummary,
+  AuthUser,
+  Currency,
+  MapPreviewRequest,
+  OrderCounts,
+  OrderItem,
+  OrderStatus,
+  PrintabilityReport,
+  Tier1PreviewResponse,
+} from '../types/map';
 
 const API_BASE = (
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
@@ -131,4 +142,165 @@ export async function searchPlacesApi(query: string): Promise<SearchPlaceDto[]> 
   }
   const data = (await res.json()) as { results: SearchPlaceDto[] };
   return data.results ?? [];
+}
+
+export async function createOrderApi(input: {
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  shippingAddress: string;
+  customerNote: string;
+  currency: Currency;
+  items: OrderItem[];
+}): Promise<AdminOrder> {
+  const res = await fetch(`${API_BASE}/api/v1/orders`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      ...input,
+      items: input.items.map((item) => ({
+        title: item.title,
+        subtitle: item.subtitle,
+        mode: item.mode,
+        frameSizeLabel: item.frameSizeLabel,
+        woodFinishLabel: item.woodFinishLabel,
+        materialLabel: item.materialLabel,
+        dimensionsMm: item.dimensionsMm,
+        priceRsd: Math.round(item.priceRsd),
+        mapConfig: item.mapConfig,
+      })),
+    }),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  const data = (await res.json()) as { order: AdminOrder };
+  return data.order;
+}
+
+export async function listAdminOrdersApi(params?: {
+  status?: OrderStatus | 'ALL';
+  q?: string;
+}): Promise<{ orders: AdminOrder[]; counts: OrderCounts }> {
+  const sp = new URLSearchParams();
+  if (params?.status && params.status !== 'ALL') sp.set('status', params.status);
+  if (params?.q?.trim()) sp.set('q', params.q.trim());
+  const qs = sp.toString();
+  const res = await fetch(`${API_BASE}/api/v1/admin/orders${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  return (await res.json()) as { orders: AdminOrder[]; counts: OrderCounts };
+}
+
+export async function getAdminOrderApi(id: string): Promise<{
+  order: AdminOrder;
+  allowedNextStatuses: OrderStatus[];
+}> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/orders/${encodeURIComponent(id)}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  return (await res.json()) as { order: AdminOrder; allowedNextStatuses: OrderStatus[] };
+}
+
+export async function transitionOrderStatusApi(input: {
+  id: string;
+  toStatus: OrderStatus;
+  note?: string;
+  trackingCode?: string;
+}): Promise<{ order: AdminOrder; allowedNextStatuses: OrderStatus[] }> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/admin/orders/${encodeURIComponent(input.id)}/status`,
+    {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        toStatus: input.toStatus,
+        note: input.note,
+        trackingCode: input.trackingCode,
+      }),
+    }
+  );
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  return (await res.json()) as { order: AdminOrder; allowedNextStatuses: OrderStatus[] };
+}
+
+export async function getAdminStatusApi(): Promise<AdminStatusSummary> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/status`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  return (await res.json()) as AdminStatusSummary;
+}
+
+export async function checkAdminPrintabilityApi(
+  payload: MapPreviewRequest
+): Promise<PrintabilityReport> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/maps/printability`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  const data = (await res.json()) as { printability: PrintabilityReport };
+  return data.printability;
+}
+
+export async function downloadAdminExportApi(
+  payload: MapPreviewRequest,
+  format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
+): Promise<string> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/maps/export`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...payload, format }),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+
+  const disp = res.headers.get('content-disposition') ?? '';
+  const match = disp.match(/filename="([^"]+)"/);
+  const filename = match?.[1] ?? `zmi-map.${format}`;
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
 }

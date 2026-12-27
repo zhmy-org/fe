@@ -18,6 +18,7 @@ export interface DecodedPreviewModel {
   parksGeometry: THREE.BufferGeometry;
   roadsGeometry: THREE.BufferGeometry;
   buildingsGeometry: THREE.BufferGeometry;
+  markersGeometry: THREE.BufferGeometry;
   allGeometries: THREE.BufferGeometry[];
   unitBounds: {
     width: number;
@@ -119,12 +120,24 @@ export function decodeTier1Preview(
     const buildingsGeometry = buildBufferGeometry(response.layers.buildings, 'buildings');
     created.push(buildingsGeometry);
 
+    const markersGeometry = response.layers.markers
+      ? buildBufferGeometry(response.layers.markers, 'markers')
+      : new THREE.BufferGeometry();
+    if (!response.layers.markers) {
+      markersGeometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(0), 3)
+      );
+    }
+    created.push(markersGeometry);
+
     return {
       baseGeometry,
       waterGeometry,
       parksGeometry,
       roadsGeometry,
       buildingsGeometry,
+      markersGeometry,
       allGeometries: created,
       unitBounds: response.unitBounds,
       hasWaterCutout: response.hasWaterCutout,
