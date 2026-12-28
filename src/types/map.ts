@@ -186,6 +186,7 @@ export interface Tier1PreviewResponse {
     base: Tier1PreviewLayer;
     water: Tier1PreviewLayer;
     parks: Tier1PreviewLayer;
+    details?: Tier1PreviewLayer;
     roads: Tier1PreviewLayer;
     buildings: Tier1PreviewLayer;
     markers?: Tier1PreviewLayer;

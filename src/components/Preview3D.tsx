@@ -335,23 +335,45 @@ export function Preview3D({
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
+      const hasDetailColors = Boolean(previewModel.detailsGeometry.getAttribute('color'));
+      const hasRoadColors = Boolean(previewModel.roadsGeometry.getAttribute('color'));
+      const hasBldgColors = Boolean(previewModel.buildingsGeometry.getAttribute('color'));
+      const useDetailVertColors = isNatural && hasDetailColors;
+      const useRoadVertColors = isNatural && hasRoadColors;
+      const useBldgVertColors = isNatural && hasBldgColors;
+
+      const detailMat = new THREE.MeshStandardMaterial({
+        color: useDetailVertColors ? '#ffffff' : isNatural ? '#9ca49b' : material.hex,
+        vertexColors: useDetailVertColors,
+        roughness: material.roughness,
+        metalness: 0.03,
+        wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
+      });
       const roadMat = new THREE.MeshStandardMaterial({
-        color: isNatural
-          ? '#5e646c'
-          : settings.filamentColorCount >= 2
-            ? settings.roadColorHex
-            : material.hex,
+        color: useRoadVertColors
+          ? '#ffffff'
+          : isNatural
+            ? '#5e646c'
+            : settings.filamentColorCount >= 2
+              ? settings.roadColorHex
+              : material.hex,
+        vertexColors: useRoadVertColors,
         roughness: 0.74,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
       const bldgMat = new THREE.MeshStandardMaterial({
-        color: isNatural
-          ? '#9ea4ac'
-          : settings.filamentColorCount >= 3
-            ? settings.buildingColorHex
-            : material.hex,
+        color: useBldgVertColors
+          ? '#ffffff'
+          : isNatural
+            ? '#9ea4ac'
+            : settings.filamentColorCount >= 3
+              ? settings.buildingColorHex
+              : material.hex,
+        vertexColors: useBldgVertColors,
         roughness: Math.max(0.45, material.roughness - 0.12),
         metalness: 0.04,
         wireframe: settings.wireframe,
@@ -367,7 +389,7 @@ export function Preview3D({
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
-      disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat, markerMat);
+      disposableMaterials.push(baseMat, waterMat, parkMat, detailMat, roadMat, bldgMat, markerMat);
 
       const previewGroup = new THREE.Group();
       previewGroup.scale.set(longestMm, longestMm, longestMm);
@@ -375,6 +397,7 @@ export function Preview3D({
       const parts: Array<[THREE.BufferGeometry, THREE.Material]> = [
         [previewModel.baseGeometry, baseMat],
         [previewModel.parksGeometry, parkMat],
+        [previewModel.detailsGeometry, detailMat],
         [previewModel.waterGeometry, waterMat],
         [previewModel.roadsGeometry, roadMat],
         [previewModel.buildingsGeometry, bldgMat],
