@@ -73,7 +73,7 @@ const INITIAL_SETTINGS: FabricationSettings = {
   customPlatesX: 3,
   customPlatesY: 2,
   markerMount: 'socket',
-  mapProvider: 'overture',
+  mapProvider: 'hybrid',
   filamentColorCount: 2,
   roadColorHex: '#cfa247',
   buildingColorHex: '#f4f1ea',
@@ -583,14 +583,16 @@ export default function App() {
                               : 'socket',
                         })
                       }
-                      onToggleMapProvider={() =>
-                        updateSettings({
-                          mapProvider:
-                            (settings.mapProvider ?? 'overture') === 'overture'
+                      onToggleMapProvider={() => {
+                        const cur = settings.mapProvider ?? 'hybrid';
+                        const next =
+                          cur === 'hybrid'
+                            ? 'overture'
+                            : cur === 'overture'
                               ? 'overpass'
-                              : 'overture',
-                        })
-                      }
+                              : 'hybrid';
+                        updateSettings({ mapProvider: next });
+                      }}
                       onCheckPrintability={() => void handleCheckPrintability()}
                       onToggleFrame={() =>
                         updateSettings({ showFrame: !settings.showFrame })

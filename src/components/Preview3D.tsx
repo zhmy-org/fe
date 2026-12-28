@@ -556,12 +556,16 @@ export function Preview3D({
           {canAdminExport && onToggleMapProvider && (
             <button
               type="button"
-              className={`tool-chip ${(settings.mapProvider ?? 'overture') === 'overture' ? 'active' : ''}`}
+              className={`tool-chip ${(settings.mapProvider ?? 'hybrid') !== 'overpass' ? 'active' : ''}`}
               onClick={onToggleMapProvider}
-              title="Switch map data provider between live Overpass (OSM) and Overture Maps PMTiles"
+              title="Cycle map data provider: Hybrid (Overture + OSM), Overture only, or live OSM Overpass"
             >
               <span>
-                {(settings.mapProvider ?? 'overture') === 'overture' ? 'Overture' : 'OSM'}
+                {(settings.mapProvider ?? 'hybrid') === 'hybrid'
+                  ? 'Overture+OSM'
+                  : settings.mapProvider === 'overture'
+                    ? 'Overture'
+                    : 'OSM'}
               </span>
             </button>
           )}

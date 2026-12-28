@@ -1,7 +1,7 @@
 export type Language = 'sr' | 'en';
 export type Currency = 'RSD' | 'EUR';
 export type MapMode = 'terrain' | 'city';
-export type MapProvider = 'overpass' | 'overture';
+export type MapProvider = 'hybrid' | 'overpass' | 'overture';
 export type ColorStyle = 'material' | 'natural';
 export type FilamentColorCount = 1 | 2 | 3 | 4;
 export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
