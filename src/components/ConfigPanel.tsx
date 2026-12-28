@@ -155,7 +155,18 @@ export function ConfigPanel({
           </button>
           <button
             type="button"
-            className={`mode-btn ${settings.colorStyle === 'natural' ? 'active' : ''}`}
+            className={`mode-btn ${
+              settings.colorStyle === 'material' && settings.filamentColorCount === 4
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => onChange({ colorStyle: 'material', filamentColorCount: 4 })}
+          >
+            <strong>{t.colorMode4}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn mode-btn-natural ${settings.colorStyle === 'natural' ? 'active' : ''}`}
             onClick={() => onChange({ colorStyle: 'natural' })}
           >
             <Palette size={14} />
@@ -183,7 +194,7 @@ export function ConfigPanel({
           </div>
         )}
 
-        {settings.colorStyle === 'material' && settings.filamentColorCount === 3 && (
+        {settings.colorStyle === 'material' && settings.filamentColorCount >= 3 && (
           <div className="accent-picker-block">
             <span className="accent-picker-label">{t.buildingColorLabel}</span>
             <div className="accent-swatch-row">
@@ -197,6 +208,26 @@ export function ConfigPanel({
                   style={{ backgroundColor: c.hex }}
                   title={lang === 'sr' ? c.nameSr : c.nameEn}
                   onClick={() => onChange({ buildingColorHex: c.hex })}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {settings.colorStyle === 'material' && settings.filamentColorCount === 4 && (
+          <div className="accent-picker-block">
+            <span className="accent-picker-label">{t.greeneryColorLabel}</span>
+            <div className="accent-swatch-row">
+              {FILAMENT_ACCENT_COLORS.map((c) => (
+                <button
+                  key={`green-${c.id}`}
+                  type="button"
+                  className={`accent-swatch-btn ${
+                    settings.greeneryColorHex.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={lang === 'sr' ? c.nameSr : c.nameEn}
+                  onClick={() => onChange({ greeneryColorHex: c.hex })}
                 />
               ))}
             </div>

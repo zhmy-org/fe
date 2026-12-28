@@ -3,7 +3,7 @@ export type Currency = 'RSD' | 'EUR';
 export type MapMode = 'terrain' | 'city';
 export type MapProvider = 'overpass' | 'overture';
 export type ColorStyle = 'material' | 'natural';
-export type FilamentColorCount = 1 | 2 | 3;
+export type FilamentColorCount = 1 | 2 | 3 | 4;
 export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
 export type MarkerIconId = 'pin' | 'home' | 'heart' | 'star' | 'flag' | 'anchor';
 export type MarkerMount = 'socket' | 'raised';
@@ -150,6 +150,7 @@ export interface FabricationSettings {
   filamentColorCount: FilamentColorCount;
   roadColorHex: string;
   buildingColorHex: string;
+  greeneryColorHex: string;
 }
 
 export interface Tier1PreviewLayer {
@@ -217,6 +218,7 @@ export interface MapPreviewRequest {
   filamentColorCount?: FilamentColorCount;
   roadColorHex?: string;
   buildingColorHex?: string;
+  greeneryColorHex?: string;
 }
 
 export interface OrderItem {

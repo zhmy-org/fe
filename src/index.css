@@ -840,6 +840,10 @@ input {
   gap: 0.4rem;
 }
 
+.color-mode-grid .mode-btn-natural {
+  grid-column: 1 / -1;
+}
+
 .color-mode-grid .mode-btn {
   display: flex;
   align-items: center;

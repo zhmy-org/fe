@@ -329,7 +329,11 @@ export function Preview3D({
         shadowSide: THREE.FrontSide,
       });
       const parkMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#5a8f54' : material.hex,
+        color: isNatural
+          ? '#5a8f54'
+          : settings.filamentColorCount >= 4
+            ? settings.greeneryColorHex
+            : material.hex,
         roughness: isNatural ? 0.85 : material.roughness,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,

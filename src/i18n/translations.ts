@@ -192,8 +192,10 @@ export interface Dictionary {
   colorMode1: string;
   colorMode2: string;
   colorMode3: string;
+  colorMode4: string;
   roadColorLabel: string;
   buildingColorLabel: string;
+  greeneryColorLabel: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -408,8 +410,10 @@ export const translations: Record<Language, Dictionary> = {
     colorMode1: '1 boja',
     colorMode2: '2 boje',
     colorMode3: '3 boje',
+    colorMode4: '4 boje',
     roadColorLabel: 'Boja ulica',
     buildingColorLabel: 'Boja zgrada',
+    greeneryColorLabel: 'Boja zelenila (4. filament)',
   },
   en: {
     brandTagline: 'Wood · 3D Print · CNC · Serbia',
@@ -622,7 +626,9 @@ export const translations: Record<Language, Dictionary> = {
     colorMode1: '1 Color',
     colorMode2: '2 Colors',
     colorMode3: '3 Colors',
+    colorMode4: '4 Colors',
     roadColorLabel: 'Roads Color',
     buildingColorLabel: 'Buildings Color',
+    greeneryColorLabel: 'Greenery color (4th filament)',
   },
 };

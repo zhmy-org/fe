@@ -77,6 +77,7 @@ const INITIAL_SETTINGS: FabricationSettings = {
   filamentColorCount: 2,
   roadColorHex: '#cfa247',
   buildingColorHex: '#f4f1ea',
+  greeneryColorHex: '#395744',
 };
 
 export default function App() {
@@ -213,6 +214,7 @@ export default function App() {
             filamentColorCount: s.filamentColorCount,
             roadColorHex: s.roadColorHex,
             buildingColorHex: s.buildingColorHex,
+            greeneryColorHex: s.greeneryColorHex,
           },
           controller.signal
         );
@@ -405,6 +407,7 @@ export default function App() {
       filamentColorCount: settings.filamentColorCount,
       roadColorHex: settings.roadColorHex,
       buildingColorHex: settings.buildingColorHex,
+      greeneryColorHex: settings.greeneryColorHex,
     };
     const item: OrderItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -455,6 +458,7 @@ export default function App() {
     filamentColorCount: settings.filamentColorCount,
     roadColorHex: settings.roadColorHex,
     buildingColorHex: settings.buildingColorHex,
+    greeneryColorHex: settings.greeneryColorHex,
   });
 
   const handleQuickAdminExport = async (
