@@ -23,6 +23,7 @@ import {
   FRAME_SIZES,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
+  X2D_TILE_MM,
   resolveFrameSize,
 } from '../data/catalog';
 
@@ -281,7 +282,7 @@ export function ConfigPanel({
                 </label>
               </div>
               <p className="custom-plates-summary">
-                {cols * rows}× X2D (240 mm) · {t.customPlatesInsert}:{' '}
+                {cols * rows}× X2D ({X2D_TILE_MM} mm) · {t.customPlatesInsert}:{' '}
                 {cf.innerWidthMm / 10}×{cf.innerHeightMm / 10} cm ·{' '}
                 {t.customPlatesOuter}: {cf.outerWidthMm / 10}×
                 {cf.outerHeightMm / 10} cm ·{' '}

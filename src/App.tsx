@@ -48,7 +48,7 @@ const INITIAL_BOUNDS: GeoBounds = {
 
 const INITIAL_SETTINGS: FabricationSettings = {
   mode: 'city',
-  frameSizeId: '30x30',
+  frameSizeId: '25x25',
   woodFinishId: 'oak',
   reliefMaterialId: 'pla-ivory',
   baseThicknessMm: 1.8,
