@@ -367,6 +367,17 @@ export const WORKSHOP_CATEGORIES: WorkshopCategory[] = [
     accent: '#2d4739',
   },
   {
+    id: 'paint-by-numbers',
+    status: 'active',
+    titleSr: 'Slikanje po Brojevima na Platnu',
+    titleEn: 'Custom Paint-by-Numbers Canvas Kits',
+    descSr: 'Tvoja fotografija ili motivi Srbije na zategnutom pamučnom platnu, sa akrilnim bojama i četkicama.',
+    descEn: 'Your photo or curated Serbia designs on a pre-stretched cotton canvas, with acrylic paints & brushes.',
+    tagSr: 'Novo · Studio aktivan',
+    tagEn: 'New · Studio Live',
+    accent: '#c4623e',
+  },
+  {
     id: 'toys',
     status: 'soon',
     titleSr: 'Drvene i 3D Edukativne Igračke',

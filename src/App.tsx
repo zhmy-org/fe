@@ -39,6 +39,7 @@ import { GuestStudioGate } from './components/GuestStudioGate';
 import { AuthModal } from './components/AuthModal';
 import { OrderDrawer } from './components/OrderDrawer';
 import { AdminPortal } from './components/AdminPortal';
+import { PaintByNumbersStudio } from './components/PaintByNumbersStudio';
 
 const INITIAL_BOUNDS: GeoBounds = {
   north: 44.828,
@@ -105,6 +106,23 @@ export default function App() {
       ? 'admin'
       : 'store'
   );
+  const [activeStudio, setActiveStudio] = useState<'maps' | 'pbn'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#paint-by-numbers'
+      ? 'pbn'
+      : 'maps'
+  );
+
+  useEffect(() => {
+    const syncHash = () => {
+      if (window.location.hash === '#paint-by-numbers') {
+        setActiveStudio('pbn');
+      } else if (window.location.hash === '#studio') {
+        setActiveStudio('maps');
+      }
+    };
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
   const [exportingFormat, setExportingFormat] = useState<AdminExportFormat | null>(null);
   const [checkingPrintability, setCheckingPrintability] = useState(false);
   const [printabilityReport, setPrintabilityReport] = useState<PrintabilityReport | null>(null);
@@ -540,8 +558,56 @@ export default function App() {
       ) : (
       <main>
         <section id="studio" className="studio-section">
+          <div id="paint-by-numbers" />
           <div className="container">
-            {authLoading ? (
+            <div className="studio-switcher" role="tablist" aria-label="Workshop Studio Switcher">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeStudio === 'maps'}
+                className={`studio-switch-btn ${activeStudio === 'maps' ? 'is-active' : ''}`}
+                onClick={() => setActiveStudio('maps')}
+              >
+                <span>{lang === 'sr' ? '3D Mape u Ramovima' : '3D Framed Maps'}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeStudio === 'pbn'}
+                className={`studio-switch-btn ${activeStudio === 'pbn' ? 'is-active' : ''}`}
+                onClick={() => setActiveStudio('pbn')}
+              >
+                <span>{lang === 'sr' ? 'Slikanje po Brojevima' : 'Paint by Numbers'}</span>
+                <em className="studio-new-pill">{lang === 'sr' ? 'NOVO' : 'NEW'}</em>
+              </button>
+            </div>
+
+            {activeStudio === 'pbn' ? (
+              <>
+                <div className="section-heading">
+                  <span className="eyebrow">
+                    {lang === 'sr' ? 'Novi proizvod · žmi_radionica' : 'New Craft Line · žmi_radionica'}
+                  </span>
+                  <h2>
+                    {lang === 'sr'
+                      ? 'Slikanje po Brojevima na Platnu'
+                      : 'Custom Paint-by-Numbers Canvas Kits'}
+                  </h2>
+                  <p>
+                    {lang === 'sr'
+                      ? 'Izaberi motiv Srbije ili ubaci svoju fotografiju — dobijaš zategnuto pamučno platno, zatvorene numerisane posudice sa kvalitetnim akrilnim bojama, četkice i organizator.'
+                      : 'Pick a curated Serbia design or drop in your own photo — get a pre-stretched cotton canvas, sealed numbered pots with acrylic paints, brushes, and an organizer tray.'}
+                  </p>
+                </div>
+                <PaintByNumbersStudio
+                  lang={lang}
+                  currency={currency}
+                  authUser={authUser}
+                  onOpenAuth={handleOpenAuth}
+                  onAddToOrder={(item) => setOrders((prev) => [item, ...prev])}
+                />
+              </>
+            ) : authLoading ? (
               <div className="panel-card studio-loading-card">
                 <span>{t.authSubmitting}</span>
               </div>
@@ -673,6 +739,7 @@ export default function App() {
 
       <OrderDrawer
         open={drawerOpen}
+        lang={lang}
         t={t}
         currency={currency}
         user={authUser}
