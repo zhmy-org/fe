@@ -1,16 +1,40 @@
 import { FrameSize, MapPreset, MarkerSocketSpec, ReliefMaterial, WoodFinish } from '../types/map';
 
-export const X2D_TILE_MM = 240;
+export const X2D_TILE_MM = 190;
+
+const LEGACY_FRAME_ALIASES: Record<string, string> = {
+  '20x20': '24x14',
+  '24x15': '24x14',
+  '30x30': '25x25',
+  '30x40': '44x25',
+  '54x30': '44x25',
+  '40x50': '44x44',
+  '54x54': '44x44',
+};
 
 export const FRAME_SIZES: FrameSize[] = [
   {
-    id: '20x20',
-    labelSr: '20 × 20 cm (Sto S)',
-    labelEn: '20 × 20 cm (Desk S)',
-    outerWidthMm: 200,
-    outerHeightMm: 200,
-    innerWidthMm: 150,
-    innerHeightMm: 150,
+    id: '14x14',
+    labelSr: '14.5 × 14.5 cm (Mini Sto XS)',
+    labelEn: '14.5 × 14.5 cm (Mini Desk XS)',
+    outerWidthMm: 145,
+    outerHeightMm: 145,
+    innerWidthMm: 95,
+    innerHeightMm: 95,
+    borderMm: 25,
+    depthMm: 24,
+    priceRsd: 2600,
+    platesX: 1,
+    platesY: 1,
+  },
+  {
+    id: '24x14',
+    labelSr: '24 × 14.5 cm (Sto S)',
+    labelEn: '24 × 14.5 cm (Desk S)',
+    outerWidthMm: 240,
+    outerHeightMm: 145,
+    innerWidthMm: 190,
+    innerHeightMm: 95,
     borderMm: 25,
     depthMm: 26,
     priceRsd: 3900,
@@ -18,13 +42,13 @@ export const FRAME_SIZES: FrameSize[] = [
     platesY: 1,
   },
   {
-    id: '30x30',
-    labelSr: '30 × 30 cm (X2D M)',
-    labelEn: '30 × 30 cm (X2D M)',
-    outerWidthMm: 300,
-    outerHeightMm: 300,
-    innerWidthMm: 240,
-    innerHeightMm: 240,
+    id: '25x25',
+    labelSr: '25 × 25 cm (X2D M)',
+    labelEn: '25 × 25 cm (X2D M)',
+    outerWidthMm: 250,
+    outerHeightMm: 250,
+    innerWidthMm: 190,
+    innerHeightMm: 190,
     borderMm: 30,
     depthMm: 30,
     priceRsd: 7500,
@@ -32,13 +56,13 @@ export const FRAME_SIZES: FrameSize[] = [
     platesY: 1,
   },
   {
-    id: '54x30',
-    labelSr: '54 × 30 cm (Panorama · 2 ploče)',
-    labelEn: '54 × 30 cm (Panorama · 2 plates)',
-    outerWidthMm: 540,
-    outerHeightMm: 300,
-    innerWidthMm: 480,
-    innerHeightMm: 240,
+    id: '44x25',
+    labelSr: '44 × 25 cm (Panorama · 2 ploče)',
+    labelEn: '44 × 25 cm (Panorama · 2 plates)',
+    outerWidthMm: 440,
+    outerHeightMm: 250,
+    innerWidthMm: 380,
+    innerHeightMm: 190,
     borderMm: 30,
     depthMm: 32,
     priceRsd: 13500,
@@ -46,13 +70,13 @@ export const FRAME_SIZES: FrameSize[] = [
     platesY: 1,
   },
   {
-    id: '54x54',
-    labelSr: '54 × 54 cm (Galerija · 4 ploče)',
-    labelEn: '54 × 54 cm (Gallery · 4 plates)',
-    outerWidthMm: 540,
-    outerHeightMm: 540,
-    innerWidthMm: 480,
-    innerHeightMm: 480,
+    id: '44x44',
+    labelSr: '44 × 44 cm (Galerija · 4 ploče)',
+    labelEn: '44 × 44 cm (Gallery · 4 plates)',
+    outerWidthMm: 440,
+    outerHeightMm: 440,
+    innerWidthMm: 380,
+    innerHeightMm: 380,
     borderMm: 30,
     depthMm: 34,
     priceRsd: 24500,
@@ -63,10 +87,10 @@ export const FRAME_SIZES: FrameSize[] = [
     id: 'custom',
     labelSr: 'Prilagođeno (3×2 ploče)',
     labelEn: 'Custom (3×2 plates)',
-    outerWidthMm: 780,
-    outerHeightMm: 540,
-    innerWidthMm: 720,
-    innerHeightMm: 480,
+    outerWidthMm: 630,
+    outerHeightMm: 440,
+    innerWidthMm: 570,
+    innerHeightMm: 380,
     borderMm: 30,
     depthMm: 34,
     priceRsd: 39000,
@@ -115,9 +139,8 @@ export function resolveFrameSize(
     };
   }
 
-  const normalizedId =
-    id === '30x40' ? '54x30' : id === '40x50' ? '54x54' : id;
-  return FRAME_SIZES.find((f) => f.id === normalizedId) ?? FRAME_SIZES[1];
+  const normalizedId = LEGACY_FRAME_ALIASES[id] ?? id;
+  return FRAME_SIZES.find((f) => f.id === normalizedId) ?? FRAME_SIZES[2];
 }
 
 export function getMarkerSocketSpec(frame: FrameSize): MarkerSocketSpec {
@@ -136,6 +159,24 @@ export function getMarkerSocketSpec(frame: FrameSize): MarkerSocketSpec {
     pegLengthMm: 3.5,
   };
 }
+
+export interface FilamentAccentColor {
+  id: string;
+  nameSr: string;
+  nameEn: string;
+  hex: string;
+}
+
+export const FILAMENT_ACCENT_COLORS: FilamentAccentColor[] = [
+  { id: 'ivory', nameSr: 'Mat Bela', nameEn: 'Matte Ivory', hex: '#f4f1ea' },
+  { id: 'charcoal', nameSr: 'Antracit', nameEn: 'Charcoal', hex: '#2c3035' },
+  { id: 'gold', nameSr: 'Zlatna', nameEn: 'Gold', hex: '#cfa247' },
+  { id: 'terracotta', nameSr: 'Terakota', nameEn: 'Terracotta', hex: '#c85a32' },
+  { id: 'pine', nameSr: 'Bor Zelena', nameEn: 'Pine Green', hex: '#395744' },
+  { id: 'navy', nameSr: 'Teget', nameEn: 'Navy Blue', hex: '#3f5e7a' },
+  { id: 'sand', nameSr: 'Pesak', nameEn: 'Sand', hex: '#d9c7a8' },
+  { id: 'bordeaux', nameSr: 'Bordo', nameEn: 'Bordeaux', hex: '#b53831' },
+];
 
 export const WOOD_FINISHES: WoodFinish[] = [
   {

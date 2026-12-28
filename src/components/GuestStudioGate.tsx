@@ -18,25 +18,25 @@ const SHOWCASE_ART: Array<{
 }> = [
   {
     presetId: 'tara',
-    frameId: '30x30',
+    frameId: '25x25',
     woodId: 'oak',
     gradient: 'linear-gradient(145deg, #5f8c4f 0%, #8a8659 52%, #b6b8ba 86%, #f2f5f8 100%)',
   },
   {
     presetId: 'beograd',
-    frameId: '54x30',
+    frameId: '44x25',
     woodId: 'walnut',
     gradient: 'linear-gradient(135deg, #1767a3 0%, #1767a3 28%, #5a8f54 30%, #d4d3ce 55%, #9ea4ac 100%)',
   },
   {
     presetId: 'uvac',
-    frameId: '20x20',
+    frameId: '24x14',
     woodId: 'ash',
     gradient: 'linear-gradient(160deg, #1f6fa8 0%, #7aa367 35%, #8a8659 68%, #877f76 100%)',
   },
   {
     presetId: 'novi-sad',
-    frameId: '54x54',
+    frameId: '44x44',
     woodId: 'charcoal',
     gradient: 'linear-gradient(130deg, #2a7ab8 0%, #2a7ab8 20%, #d4d3ce 24%, #8d9b72 60%, #9ea4ac 100%)',
   },

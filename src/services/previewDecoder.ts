@@ -16,6 +16,7 @@ export interface DecodedPreviewModel {
   baseGeometry: THREE.BufferGeometry;
   waterGeometry: THREE.BufferGeometry;
   parksGeometry: THREE.BufferGeometry;
+  detailsGeometry: THREE.BufferGeometry;
   roadsGeometry: THREE.BufferGeometry;
   buildingsGeometry: THREE.BufferGeometry;
   markersGeometry: THREE.BufferGeometry;
@@ -115,6 +116,16 @@ export function decodeTier1Preview(
     created.push(waterGeometry);
     const parksGeometry = buildBufferGeometry(response.layers.parks, 'parks');
     created.push(parksGeometry);
+    const detailsGeometry = response.layers.details
+      ? buildBufferGeometry(response.layers.details, 'details')
+      : new THREE.BufferGeometry();
+    if (!response.layers.details) {
+      detailsGeometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(0), 3)
+      );
+    }
+    created.push(detailsGeometry);
     const roadsGeometry = buildBufferGeometry(response.layers.roads, 'roads');
     created.push(roadsGeometry);
     const buildingsGeometry = buildBufferGeometry(response.layers.buildings, 'buildings');
@@ -135,6 +146,7 @@ export function decodeTier1Preview(
       baseGeometry,
       waterGeometry,
       parksGeometry,
+      detailsGeometry,
       roadsGeometry,
       buildingsGeometry,
       markersGeometry,

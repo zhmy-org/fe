@@ -1,7 +1,9 @@
 export type Language = 'sr' | 'en';
 export type Currency = 'RSD' | 'EUR';
 export type MapMode = 'terrain' | 'city';
+export type MapProvider = 'hybrid' | 'overpass' | 'overture';
 export type ColorStyle = 'material' | 'natural';
+export type FilamentColorCount = 1 | 2 | 3 | 4;
 export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
 export type MarkerIconId = 'pin' | 'home' | 'heart' | 'star' | 'flag' | 'anchor';
 export type MarkerMount = 'socket' | 'raised';
@@ -144,6 +146,11 @@ export interface FabricationSettings {
   customPlatesX?: number;
   customPlatesY?: number;
   markerMount?: MarkerMount;
+  mapProvider?: MapProvider;
+  filamentColorCount: FilamentColorCount;
+  roadColorHex: string;
+  buildingColorHex: string;
+  greeneryColorHex: string;
 }
 
 export interface Tier1PreviewLayer {
@@ -180,6 +187,7 @@ export interface Tier1PreviewResponse {
     base: Tier1PreviewLayer;
     water: Tier1PreviewLayer;
     parks: Tier1PreviewLayer;
+    details?: Tier1PreviewLayer;
     roads: Tier1PreviewLayer;
     buildings: Tier1PreviewLayer;
     markers?: Tier1PreviewLayer;
@@ -206,6 +214,11 @@ export interface MapPreviewRequest {
   customPlatesX?: number;
   customPlatesY?: number;
   markerMount?: MarkerMount;
+  mapProvider?: MapProvider;
+  filamentColorCount?: FilamentColorCount;
+  roadColorHex?: string;
+  buildingColorHex?: string;
+  greeneryColorHex?: string;
 }
 
 export interface OrderItem {
