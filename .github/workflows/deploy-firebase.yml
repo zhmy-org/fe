@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       project_id:
-        description: Firebase project ID (optional — defaults to secrets.FIREBASE_PROJECT_ID or zhmy-workshop)
+        description: Firebase project ID (optional — defaults to secrets.FIREBASE_PROJECT_ID or zhmy-org)
         required: false
         default: ''
         type: string
@@ -35,4 +35,4 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           channelId: live
-          projectId: ${{ inputs.project_id || secrets.FIREBASE_PROJECT_ID || 'zhmy-workshop' }}
+          projectId: ${{ inputs.project_id || secrets.FIREBASE_PROJECT_ID || 'zhmy-org' }}
