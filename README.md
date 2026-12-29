@@ -1,4 +1,4 @@
-# žmi_radionica (`zhmy_workshop`)
+# zhmy — Frontend (žmi_radionica)
 
 Web storefront and interactive **3D Printed & CNC Wooden-Framed Map Studio** for **žmi_radionica** — a Serbian workshop crafting custom 3D printed & CNC maps in solid wood frames, educational toys, bespoke 3D prints, and custom kids furniture.
 
