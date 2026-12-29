@@ -34,11 +34,12 @@ interface Preview3DProps {
   isLoading: boolean;
   errorMessage: string | null;
   canAdminExport?: boolean;
-  exportingFormat?: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null;
+  exportingFormat?: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null;
   checkingPrintability?: boolean;
   printabilityReport?: PrintabilityReport | null;
-  onAdminExport?: (format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
+  onAdminExport?: (format: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
   onToggleMarkerMount?: () => void;
+  onToggleMapProvider?: () => void;
   onCheckPrintability?: () => void;
   onToggleFrame: () => void;
   onToggleWireframe: () => void;
@@ -128,6 +129,7 @@ export function Preview3D({
   printabilityReport = null,
   onAdminExport,
   onToggleMarkerMount,
+  onToggleMapProvider,
   onCheckPrintability,
   onToggleFrame,
   onToggleWireframe,
@@ -319,29 +321,63 @@ export function Preview3D({
         shadowSide: THREE.FrontSide,
       });
       const waterMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#2a7ab8' : material.waterHex,
-        roughness: isNatural ? 0.16 : 0.38,
-        metalness: isNatural ? 0.15 : 0.08,
+        color: isNatural ? '#2a7ab8' : material.hex,
+        roughness: isNatural ? 0.16 : material.roughness,
+        metalness: isNatural ? 0.15 : 0.03,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
       const parkMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#5a8f54' : material.parkHex,
-        roughness: 0.85,
+        color: isNatural
+          ? '#5a8f54'
+          : settings.filamentColorCount >= 4
+            ? settings.greeneryColorHex
+            : material.hex,
+        roughness: isNatural ? 0.85 : material.roughness,
+        wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
+      });
+      const hasDetailColors = Boolean(previewModel.detailsGeometry.getAttribute('color'));
+      const hasRoadColors = Boolean(previewModel.roadsGeometry.getAttribute('color'));
+      const hasBldgColors = Boolean(previewModel.buildingsGeometry.getAttribute('color'));
+      const useDetailVertColors = isNatural && hasDetailColors;
+      const useRoadVertColors = isNatural && hasRoadColors;
+      const useBldgVertColors = isNatural && hasBldgColors;
+
+      const detailMat = new THREE.MeshStandardMaterial({
+        color: useDetailVertColors ? '#ffffff' : isNatural ? '#9ca49b' : material.hex,
+        vertexColors: useDetailVertColors,
+        roughness: material.roughness,
+        metalness: 0.03,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
       const roadMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#5e646c' : material.roadHex,
+        color: useRoadVertColors
+          ? '#ffffff'
+          : isNatural
+            ? '#5e646c'
+            : settings.filamentColorCount >= 2
+              ? settings.roadColorHex
+              : material.hex,
+        vertexColors: useRoadVertColors,
         roughness: 0.74,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
       const bldgMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#9ea4ac' : material.hex,
+        color: useBldgVertColors
+          ? '#ffffff'
+          : isNatural
+            ? '#9ea4ac'
+            : settings.filamentColorCount >= 3
+              ? settings.buildingColorHex
+              : material.hex,
+        vertexColors: useBldgVertColors,
         roughness: Math.max(0.45, material.roughness - 0.12),
         metalness: 0.04,
         wireframe: settings.wireframe,
@@ -357,7 +393,7 @@ export function Preview3D({
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
-      disposableMaterials.push(baseMat, waterMat, parkMat, roadMat, bldgMat, markerMat);
+      disposableMaterials.push(baseMat, waterMat, parkMat, detailMat, roadMat, bldgMat, markerMat);
 
       const previewGroup = new THREE.Group();
       previewGroup.scale.set(longestMm, longestMm, longestMm);
@@ -365,6 +401,7 @@ export function Preview3D({
       const parts: Array<[THREE.BufferGeometry, THREE.Material]> = [
         [previewModel.baseGeometry, baseMat],
         [previewModel.parksGeometry, parkMat],
+        [previewModel.detailsGeometry, detailMat],
         [previewModel.waterGeometry, waterMat],
         [previewModel.roadsGeometry, roadMat],
         [previewModel.buildingsGeometry, bldgMat],
@@ -516,6 +553,22 @@ export function Preview3D({
           <span>{t.step2Title}</span>
         </h3>
         <div className="preview-toolbar">
+          {canAdminExport && onToggleMapProvider && (
+            <button
+              type="button"
+              className={`tool-chip ${(settings.mapProvider ?? 'hybrid') !== 'overpass' ? 'active' : ''}`}
+              onClick={onToggleMapProvider}
+              title="Cycle map data provider: Hybrid (Overture + OSM), Overture only, or live OSM Overpass"
+            >
+              <span>
+                {(settings.mapProvider ?? 'hybrid') === 'hybrid'
+                  ? 'Overture+OSM'
+                  : settings.mapProvider === 'overture'
+                    ? 'Overture'
+                    : 'OSM'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className={`tool-chip ${settings.colorStyle === 'natural' ? 'active' : ''}`}
@@ -578,11 +631,8 @@ export function Preview3D({
             <span>{t.previewEmptyDesc}</span>
           </div>
         )}
-        <div className="viewport-overlay-bottom">
-          <span>{t.previewHint}</span>
-          {stats && <span className="source-pill">{stats.sourceLabel}</span>}
-        </div>
       </div>
+      <p className="preview-caption-hint">{t.previewHint}</p>
 
       {canAdminExport && onAdminExport && (
         <div className="admin-export-strip">
@@ -621,11 +671,11 @@ export function Preview3D({
                   </span>
                 </button>
               )}
-              {(['stl', 'pins-stl', 'png', 'svg', 'json'] as const).map((fmt) => (
+              {(['3mf', 'stl', 'pins-stl', 'png', 'svg', 'json'] as const).map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
-                  className="tool-chip"
+                  className={`tool-chip ${fmt === '3mf' ? 'active' : ''}`}
                   disabled={
                     Boolean(exportingFormat) ||
                     (fmt === 'pins-stl' && settings.markers.length === 0)
@@ -642,7 +692,9 @@ export function Preview3D({
                       ? '16-bit PNG'
                       : fmt === 'pins-stl'
                         ? t.pinsStlBtn
-                        : fmt.toUpperCase()}
+                        : fmt === '3mf'
+                          ? 'Bambu 3MF'
+                          : fmt.toUpperCase()}
                   </span>
                 </button>
               ))}
@@ -687,7 +739,7 @@ export function Preview3D({
         </div>
       )}
 
-      {stats && (
+      {canAdminExport && stats && (
         <div className="model-stats-grid">
           <div className="stat-box">
             <span className="stat-label">{t.statsPrintSize}</span>

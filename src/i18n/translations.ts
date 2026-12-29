@@ -189,6 +189,13 @@ export interface Dictionary {
   customPlatesRows: string;
   customPlatesInsert: string;
   customPlatesOuter: string;
+  colorMode1: string;
+  colorMode2: string;
+  colorMode3: string;
+  colorMode4: string;
+  roadColorLabel: string;
+  buildingColorLabel: string;
+  greeneryColorLabel: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -348,7 +355,7 @@ export const translations: Record<Language, Dictionary> = {
       'Proseca reke i jezera potpuno kroz reljef kako bi se ispod ubacio sjajni akril, folija ili epoksi sloj.',
     colorStyleLabel: 'Prikaz boja u 3D pregledu',
     colorStyleNatural: 'Prirodne boje',
-    colorStyleMaterial: 'Jedan materijal',
+    colorStyleMaterial: 'Jedna boja',
     naturalColorsToggle: 'Prirodne boje',
     generatingUnified: 'Generišem reljef i gradske slojeve...',
     markersLabel: 'Ikone / Markeri',
@@ -400,6 +407,13 @@ export const translations: Record<Language, Dictionary> = {
     customPlatesRows: 'Redovi',
     customPlatesInsert: 'Umetak',
     customPlatesOuter: 'Ram',
+    colorMode1: '1 boja',
+    colorMode2: '2 boje',
+    colorMode3: '3 boje',
+    colorMode4: '4 boje',
+    roadColorLabel: 'Boja ulica',
+    buildingColorLabel: 'Boja zgrada',
+    greeneryColorLabel: 'Boja zelenila (4. filament)',
   },
   en: {
     brandTagline: 'Wood · 3D Print · CNC · Serbia',
@@ -557,7 +571,7 @@ export const translations: Record<Language, Dictionary> = {
       'Cuts rivers and lakes completely through so you can place a glossy acrylic, foil, or resin layer beneath.',
     colorStyleLabel: '3D Preview Coloring',
     colorStyleNatural: 'Natural Colors',
-    colorStyleMaterial: 'Single Material',
+    colorStyleMaterial: 'One Color',
     naturalColorsToggle: 'Natural Colors',
     generatingUnified: 'Generating terrain & city layers...',
     markersLabel: 'Icon Markers',
@@ -609,5 +623,12 @@ export const translations: Record<Language, Dictionary> = {
     customPlatesRows: 'Rows',
     customPlatesInsert: 'Insert',
     customPlatesOuter: 'Outer',
+    colorMode1: '1 Color',
+    colorMode2: '2 Colors',
+    colorMode3: '3 Colors',
+    colorMode4: '4 Colors',
+    roadColorLabel: 'Roads Color',
+    buildingColorLabel: 'Buildings Color',
+    greeneryColorLabel: 'Greenery color (4th filament)',
   },
 };

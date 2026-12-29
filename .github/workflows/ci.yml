@@ -13,15 +13,16 @@ on:
 jobs:
   branch-flow-guard:
     name: Branch Flow Guard
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Enforce release/* -> main policy
         run: |
+          BASE_REF="${{ github.base_ref }}"
           HEAD_REF="${{ github.head_ref }}"
-          echo "PR source branch: $HEAD_REF -> target: main"
-          if [[ "$HEAD_REF" != release/* && "$HEAD_REF" != hotfix/* ]]; then
-            echo "::error::Direct merges to 'main' are only allowed from 'release/*' (or 'hotfix/*') branches. Please merge feature branches into 'dev' first, then cut a 'release/vX.Y.Z' branch."
+          echo "PR source branch: $HEAD_REF -> target: $BASE_REF"
+          if [[ "$BASE_REF" == "main" && "$HEAD_REF" != release/* && "$HEAD_REF" != hotfix/* ]]; then
+            echo "::error::Direct merges to 'main' are only allowed from 'release/*' (or 'hotfix/*') branches. Merge feature branches into 'dev' first, then cut a 'release/vX.Y.Z' branch."
             exit 1
           fi
           echo "Branch flow check passed."

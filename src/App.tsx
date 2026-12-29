@@ -30,36 +30,34 @@ import {
   decodeTier1Preview,
 } from './services/previewDecoder';
 import { Header } from './components/Header';
-import { HeroBanner } from './components/HeroBanner';
 import { MapSelector } from './components/MapSelector';
 import { Preview3D } from './components/Preview3D';
 import { ConfigPanel } from './components/ConfigPanel';
 import { OrderSummaryBar } from './components/OrderSummaryBar';
 import { GuestStudioGate } from './components/GuestStudioGate';
 import { AuthModal } from './components/AuthModal';
-import { WorkshopShowcase } from './components/WorkshopShowcase';
 import { OrderDrawer } from './components/OrderDrawer';
 import { AdminPortal } from './components/AdminPortal';
 
 const INITIAL_BOUNDS: GeoBounds = {
-  north: 43.98,
-  south: 43.84,
-  east: 19.54,
-  west: 19.35,
+  north: 44.828,
+  south: 44.812,
+  east: 20.466,
+  west: 20.442,
 };
 
 const INITIAL_SETTINGS: FabricationSettings = {
-  mode: 'terrain',
-  frameSizeId: '30x30',
+  mode: 'city',
+  frameSizeId: '25x25',
   woodFinishId: 'oak',
   reliefMaterialId: 'pla-ivory',
-  baseThicknessMm: 3.0,
+  baseThicknessMm: 1.8,
   maxReliefHeightMm: 16,
   exaggeration: 1.8,
   smoothing: 1,
-  buildingScale: 1.1,
-  plaqueTitle: 'PLANINA TARA',
-  plaqueSubtitle: '43.91° N · 19.44° E',
+  buildingScale: 1.0,
+  plaqueTitle: 'BEOGRAD — KALEMEGDAN',
+  plaqueSubtitle: '44.82° N · 20.45° E',
   showFrame: true,
   wireframe: false,
   layers: {
@@ -67,14 +65,19 @@ const INITIAL_SETTINGS: FabricationSettings = {
     water: true,
     greenery: true,
     roads: true,
-    buildings: false,
+    buildings: true,
   },
   colorStyle: 'natural',
-  waterCutout: false,
+  waterCutout: true,
   markers: [],
   customPlatesX: 3,
   customPlatesY: 2,
   markerMount: 'socket',
+  mapProvider: 'hybrid',
+  filamentColorCount: 2,
+  roadColorHex: '#cfa247',
+  buildingColorHex: '#f4f1ea',
+  greeneryColorHex: '#395744',
 };
 
 export default function App() {
@@ -98,7 +101,7 @@ export default function App() {
       ? 'admin'
       : 'store'
   );
-  const [exportingFormat, setExportingFormat] = useState<'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null>(null);
   const [checkingPrintability, setCheckingPrintability] = useState(false);
   const [printabilityReport, setPrintabilityReport] = useState<PrintabilityReport | null>(null);
 
@@ -207,6 +210,11 @@ export default function App() {
             customPlatesX: s.customPlatesX,
             customPlatesY: s.customPlatesY,
             markerMount: s.markerMount,
+            mapProvider: s.mapProvider,
+            filamentColorCount: s.filamentColorCount,
+            roadColorHex: s.roadColorHex,
+            buildingColorHex: s.buildingColorHex,
+            greeneryColorHex: s.greeneryColorHex,
           },
           controller.signal
         );
@@ -260,6 +268,7 @@ export default function App() {
         frameSizeId: settings.frameSizeId,
         customPlatesX: settings.customPlatesX,
         customPlatesY: settings.customPlatesY,
+        mapProvider: settings.mapProvider,
         layers: settings.layers,
         waterCutout: settings.waterCutout,
         baseThicknessMm: settings.baseThicknessMm,
@@ -277,6 +286,7 @@ export default function App() {
       settings.exaggeration,
       settings.frameSizeId,
       settings.layers,
+      settings.mapProvider,
       settings.markers,
       settings.maxReliefHeightMm,
       settings.smoothing,
@@ -393,6 +403,11 @@ export default function App() {
       customPlatesX: settings.customPlatesX,
       customPlatesY: settings.customPlatesY,
       markerMount: settings.markerMount,
+      mapProvider: settings.mapProvider,
+      filamentColorCount: settings.filamentColorCount,
+      roadColorHex: settings.roadColorHex,
+      buildingColorHex: settings.buildingColorHex,
+      greeneryColorHex: settings.greeneryColorHex,
     };
     const item: OrderItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -439,10 +454,15 @@ export default function App() {
     customPlatesX: settings.customPlatesX,
     customPlatesY: settings.customPlatesY,
     markerMount: settings.markerMount,
+    mapProvider: settings.mapProvider,
+    filamentColorCount: settings.filamentColorCount,
+    roadColorHex: settings.roadColorHex,
+    buildingColorHex: settings.buildingColorHex,
+    greeneryColorHex: settings.greeneryColorHex,
   });
 
   const handleQuickAdminExport = async (
-    format: 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
+    format: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
   ) => {
     setExportingFormat(format);
     setPreviewError(null);
@@ -507,16 +527,8 @@ export default function App() {
         </main>
       ) : (
       <main>
-        <HeroBanner t={t} />
-
         <section id="studio" className="studio-section">
           <div className="container">
-            <div className="section-heading">
-              <span className="eyebrow">{t.studioEyebrow}</span>
-              <h2>{t.studioTitle}</h2>
-              <p>{t.studioDesc}</p>
-            </div>
-
             {authLoading ? (
               <div className="panel-card studio-loading-card">
                 <span>{t.authSubmitting}</span>
@@ -571,6 +583,16 @@ export default function App() {
                               : 'socket',
                         })
                       }
+                      onToggleMapProvider={() => {
+                        const cur = settings.mapProvider ?? 'hybrid';
+                        const next =
+                          cur === 'hybrid'
+                            ? 'overture'
+                            : cur === 'overture'
+                              ? 'overpass'
+                              : 'hybrid';
+                        updateSettings({ mapProvider: next });
+                      }}
                       onCheckPrintability={() => void handleCheckPrintability()}
                       onToggleFrame={() =>
                         updateSettings({ showFrame: !settings.showFrame })
@@ -613,8 +635,6 @@ export default function App() {
             )}
           </div>
         </section>
-
-        <WorkshopShowcase lang={lang} t={t} />
       </main>
       )}
 

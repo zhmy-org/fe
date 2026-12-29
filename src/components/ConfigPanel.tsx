@@ -19,9 +19,11 @@ import {
 } from '../types/map';
 import { Dictionary, formatPrice } from '../i18n/translations';
 import {
+  FILAMENT_ACCENT_COLORS,
   FRAME_SIZES,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
+  X2D_TILE_MM,
   resolveFrameSize,
 } from '../data/catalog';
 
@@ -114,27 +116,123 @@ export function ConfigPanel({
         )}
       </div>
 
-      {/* Preview Coloring Mode (SIG-004) */}
+      {/* Preview Coloring Mode (1 / 2 / 3 filament colors + Natural Colors) */}
       <div className="field-block">
         <label className="field-label">{t.colorStyleLabel}</label>
-        <div className="color-style-row">
+        <div className="color-mode-grid">
           <button
             type="button"
-            className={`mode-btn ${settings.colorStyle === 'natural' ? 'active' : ''}`}
+            className={`mode-btn ${
+              settings.colorStyle === 'material' && settings.filamentColorCount === 1
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => onChange({ colorStyle: 'material', filamentColorCount: 1 })}
+          >
+            <strong>{t.colorMode1}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${
+              settings.colorStyle === 'material' && settings.filamentColorCount === 2
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => onChange({ colorStyle: 'material', filamentColorCount: 2 })}
+          >
+            <strong>{t.colorMode2}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${
+              settings.colorStyle === 'material' && settings.filamentColorCount === 3
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => onChange({ colorStyle: 'material', filamentColorCount: 3 })}
+          >
+            <strong>{t.colorMode3}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${
+              settings.colorStyle === 'material' && settings.filamentColorCount === 4
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => onChange({ colorStyle: 'material', filamentColorCount: 4 })}
+          >
+            <strong>{t.colorMode4}</strong>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn mode-btn-natural ${settings.colorStyle === 'natural' ? 'active' : ''}`}
             onClick={() => onChange({ colorStyle: 'natural' })}
           >
-            <Palette size={16} />
+            <Palette size={14} />
             <strong>{t.colorStyleNatural}</strong>
           </button>
-          <button
-            type="button"
-            className={`mode-btn ${settings.colorStyle === 'material' ? 'active' : ''}`}
-            onClick={() => onChange({ colorStyle: 'material' })}
-          >
-            <Sliders size={16} />
-            <strong>{t.colorStyleMaterial}</strong>
-          </button>
         </div>
+
+        {settings.colorStyle === 'material' && settings.filamentColorCount >= 2 && (
+          <div className="accent-picker-block">
+            <span className="accent-picker-label">{t.roadColorLabel}</span>
+            <div className="accent-swatch-row">
+              {FILAMENT_ACCENT_COLORS.map((c) => (
+                <button
+                  key={`road-${c.id}`}
+                  type="button"
+                  className={`accent-swatch-btn ${
+                    settings.roadColorHex.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={lang === 'sr' ? c.nameSr : c.nameEn}
+                  onClick={() => onChange({ roadColorHex: c.hex })}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {settings.colorStyle === 'material' && settings.filamentColorCount >= 3 && (
+          <div className="accent-picker-block">
+            <span className="accent-picker-label">{t.buildingColorLabel}</span>
+            <div className="accent-swatch-row">
+              {FILAMENT_ACCENT_COLORS.map((c) => (
+                <button
+                  key={`bldg-${c.id}`}
+                  type="button"
+                  className={`accent-swatch-btn ${
+                    settings.buildingColorHex.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={lang === 'sr' ? c.nameSr : c.nameEn}
+                  onClick={() => onChange({ buildingColorHex: c.hex })}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {settings.colorStyle === 'material' && settings.filamentColorCount === 4 && (
+          <div className="accent-picker-block">
+            <span className="accent-picker-label">{t.greeneryColorLabel}</span>
+            <div className="accent-swatch-row">
+              {FILAMENT_ACCENT_COLORS.map((c) => (
+                <button
+                  key={`green-${c.id}`}
+                  type="button"
+                  className={`accent-swatch-btn ${
+                    settings.greeneryColorHex.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={lang === 'sr' ? c.nameSr : c.nameEn}
+                  onClick={() => onChange({ greeneryColorHex: c.hex })}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Frame Size */}
@@ -215,7 +313,7 @@ export function ConfigPanel({
                 </label>
               </div>
               <p className="custom-plates-summary">
-                {cols * rows}× X2D (240 mm) · {t.customPlatesInsert}:{' '}
+                {cols * rows}× X2D ({X2D_TILE_MM} mm) · {t.customPlatesInsert}:{' '}
                 {cf.innerWidthMm / 10}×{cf.innerHeightMm / 10} cm ·{' '}
                 {t.customPlatesOuter}: {cf.outerWidthMm / 10}×
                 {cf.outerHeightMm / 10} cm ·{' '}
@@ -321,9 +419,9 @@ export function ConfigPanel({
               </div>
               <input
                 type="range"
-                min={2}
-                max={10}
-                step={0.5}
+                min={1.2}
+                max={8}
+                step={0.2}
                 value={settings.baseThicknessMm}
                 onChange={(e) =>
                   onChange({ baseThicknessMm: parseFloat(e.target.value) })

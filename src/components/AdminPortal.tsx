@@ -126,7 +126,7 @@ export function AdminPortal({
   const handleExportItem = async (
     orderItemId: string,
     payload: AdminOrder['items'][number]['mapConfig'],
-    format: 'stl' | 'png' | 'svg' | 'json'
+    format: '3mf' | 'stl' | 'png' | 'svg' | 'json'
   ) => {
     const key = `${orderItemId}:${format}`;
     setExportingKey(key);
@@ -337,13 +337,13 @@ export function AdminPortal({
                         )}
                       </div>
                       <div className="admin-export-btns">
-                        {(['stl', 'png', 'svg', 'json'] as const).map((fmt) => {
+                        {(['3mf', 'stl', 'png', 'svg', 'json'] as const).map((fmt) => {
                           const k = `${item.id}:${fmt}`;
                           return (
                             <button
                               key={fmt}
                               type="button"
-                              className="tool-chip"
+                              className={`tool-chip ${fmt === '3mf' ? 'active' : ''}`}
                               disabled={exportingKey === k}
                               onClick={() => void handleExportItem(item.id, item.mapConfig, fmt)}
                             >
