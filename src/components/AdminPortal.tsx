@@ -126,7 +126,7 @@ export function AdminPortal({
   const handleExportItem = async (
     orderItemId: string,
     payload: AdminOrder['items'][number]['mapConfig'],
-    format: '3mf' | 'stl' | 'png' | 'svg' | 'json'
+    format: '3mf' | 'x2d-layers' | 'stl' | 'pins-stl' | 'json'
   ) => {
     const key = `${orderItemId}:${format}`;
     setExportingKey(key);
@@ -337,13 +337,19 @@ export function AdminPortal({
                         )}
                       </div>
                       <div className="admin-export-btns">
-                        {(['3mf', 'stl', 'png', 'svg', 'json'] as const).map((fmt) => {
+                        {(['3mf', 'x2d-layers', 'stl', 'json'] as const).map((fmt) => {
                           const k = `${item.id}:${fmt}`;
+                          const fmtLabel =
+                            fmt === '3mf'
+                              ? 'P3C 3MF'
+                              : fmt === 'x2d-layers'
+                                ? 'X2D ZIP'
+                                : fmt.toUpperCase();
                           return (
                             <button
                               key={fmt}
                               type="button"
-                              className={`tool-chip ${fmt === '3mf' ? 'active' : ''}`}
+                              className={`tool-chip ${fmt === '3mf' || fmt === 'x2d-layers' ? 'active' : ''}`}
                               disabled={exportingKey === k}
                               onClick={() => void handleExportItem(item.id, item.mapConfig, fmt)}
                             >
@@ -352,7 +358,7 @@ export function AdminPortal({
                               ) : (
                                 <Download size={13} />
                               )}
-                              <span>{fmt === 'png' ? 'PNG' : fmt.toUpperCase()}</span>
+                              <span>{fmtLabel}</span>
                             </button>
                           );
                         })}

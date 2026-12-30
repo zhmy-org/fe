@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AdminExportFormat,
   AuthUser,
   Currency,
   FabricationSettings,
@@ -74,10 +75,13 @@ const INITIAL_SETTINGS: FabricationSettings = {
   customPlatesY: 2,
   markerMount: 'socket',
   mapProvider: 'hybrid',
-  filamentColorCount: 2,
-  roadColorHex: '#cfa247',
-  buildingColorHex: '#f4f1ea',
-  greeneryColorHex: '#395744',
+  filamentColorCount: 6,
+  baseColorHex: '#efeae0',
+  waterColorHex: '#1767a3',
+  roadColorHex: '#5e646c',
+  buildingColorHex: '#9ea4ac',
+  greeneryColorHex: '#5a8f54',
+  detailsColorHex: '#9ca49b',
 };
 
 export default function App() {
@@ -101,7 +105,7 @@ export default function App() {
       ? 'admin'
       : 'store'
   );
-  const [exportingFormat, setExportingFormat] = useState<'3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<AdminExportFormat | null>(null);
   const [checkingPrintability, setCheckingPrintability] = useState(false);
   const [printabilityReport, setPrintabilityReport] = useState<PrintabilityReport | null>(null);
 
@@ -405,10 +409,17 @@ export default function App() {
       markerMount: settings.markerMount,
       mapProvider: settings.mapProvider,
       filamentColorCount: settings.filamentColorCount,
+      baseColorHex: settings.baseColorHex,
+      waterColorHex: settings.waterColorHex,
       roadColorHex: settings.roadColorHex,
       buildingColorHex: settings.buildingColorHex,
       greeneryColorHex: settings.greeneryColorHex,
+      detailsColorHex: settings.detailsColorHex,
     };
+    const colorSummaryLabel =
+      settings.colorStyle === 'natural'
+        ? t.colorStyleNatural
+        : t.colorStyleCustom;
     const item: OrderItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
@@ -417,7 +428,7 @@ export default function App() {
       mode: settings.mode,
       frameSizeLabel: lang === 'sr' ? frame.labelSr : frame.labelEn,
       woodFinishLabel: lang === 'sr' ? wood.nameSr : wood.nameEn,
-      materialLabel: lang === 'sr' ? material.nameSr : material.nameEn,
+      materialLabel: colorSummaryLabel,
       bounds: lastGeneratedBoundsRef.current,
       priceRsd: totalPriceRsd,
       dimensionsMm: `${frame.innerWidthMm}×${frame.innerHeightMm} mm (ram ${frame.outerWidthMm}×${frame.outerHeightMm} mm)`,
@@ -456,14 +467,15 @@ export default function App() {
     markerMount: settings.markerMount,
     mapProvider: settings.mapProvider,
     filamentColorCount: settings.filamentColorCount,
+    baseColorHex: settings.baseColorHex,
+    waterColorHex: settings.waterColorHex,
     roadColorHex: settings.roadColorHex,
     buildingColorHex: settings.buildingColorHex,
     greeneryColorHex: settings.greeneryColorHex,
+    detailsColorHex: settings.detailsColorHex,
   });
 
-  const handleQuickAdminExport = async (
-    format: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json'
-  ) => {
+  const handleQuickAdminExport = async (format: AdminExportFormat) => {
     setExportingFormat(format);
     setPreviewError(null);
     try {
@@ -491,7 +503,7 @@ export default function App() {
   const canAdminExport =
     authUser?.role === 'ADMIN' || authUser?.role === 'OPERATOR';
 
-  const summaryLine = `${lang === 'sr' ? frame.labelSr : frame.labelEn} · ${lang === 'sr' ? wood.nameSr : wood.nameEn} · ${lang === 'sr' ? material.nameSr : material.nameEn}`;
+  const summaryLine = `${lang === 'sr' ? frame.labelSr : frame.labelEn} · ${lang === 'sr' ? wood.nameSr : wood.nameEn} · ${settings.colorStyle === 'natural' ? t.colorStyleNatural : t.colorStyleCustom}`;
 
   return (
     <div className="app-shell">

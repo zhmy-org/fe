@@ -168,15 +168,36 @@ export interface FilamentAccentColor {
 }
 
 export const FILAMENT_ACCENT_COLORS: FilamentAccentColor[] = [
-  { id: 'ivory', nameSr: 'Mat Bela', nameEn: 'Matte Ivory', hex: '#f4f1ea' },
+  { id: 'ivory', nameSr: 'Mat Slonovača', nameEn: 'Matte Ivory', hex: '#efeae0' },
+  { id: 'sand', nameSr: 'Topli Pesak', nameEn: 'Warm Sand', hex: '#dfd2bc' },
+  { id: 'stone', nameSr: 'Svetlo Siva', nameEn: 'Light Stone', hex: '#9ea4ac' },
+  { id: 'slate', nameSr: 'Tamno Siva', nameEn: 'Slate Grey', hex: '#5e646c' },
   { id: 'charcoal', nameSr: 'Antracit', nameEn: 'Charcoal', hex: '#2c3035' },
+  { id: 'sage', nameSr: 'Park Zelena', nameEn: 'Park Green', hex: '#5a8f54' },
+  { id: 'pine', nameSr: 'Bor Zelena', nameEn: 'Pine Green', hex: '#395744' },
   { id: 'gold', nameSr: 'Zlatna', nameEn: 'Gold', hex: '#cfa247' },
   { id: 'terracotta', nameSr: 'Terakota', nameEn: 'Terracotta', hex: '#c85a32' },
-  { id: 'pine', nameSr: 'Bor Zelena', nameEn: 'Pine Green', hex: '#395744' },
-  { id: 'navy', nameSr: 'Teget', nameEn: 'Navy Blue', hex: '#3f5e7a' },
-  { id: 'sand', nameSr: 'Pesak', nameEn: 'Sand', hex: '#d9c7a8' },
   { id: 'bordeaux', nameSr: 'Bordo', nameEn: 'Bordeaux', hex: '#b53831' },
 ];
+
+export const WATER_COLORS: FilamentAccentColor[] = [
+  { id: 'adriatic', nameSr: 'Jadransko Plava', nameEn: 'Adriatic Blue', hex: '#1767a3' },
+  { id: 'river', nameSr: 'Rečno Plava', nameEn: 'River Blue', hex: '#2a7ab8' },
+  { id: 'navy', nameSr: 'Duboka Teget', nameEn: 'Deep Navy', hex: '#1c3c5c' },
+  { id: 'teal', nameSr: 'Tirkizna', nameEn: 'Turquoise Teal', hex: '#1f8a8c' },
+  { id: 'sky', nameSr: 'Svetlo Plava', nameEn: 'Sky Blue', hex: '#6baed6' },
+  { id: 'dark-slate', nameSr: 'Tamni Škriljac', nameEn: 'Dark Slate', hex: '#2b3a44' },
+  { id: 'oak-back', nameSr: 'Podloga Hrast', nameEn: 'Oak Backing', hex: '#b98d5c' },
+];
+
+export const NATURAL_COLOR_PRESET = {
+  baseColorHex: '#efeae0',
+  waterColorHex: '#1767a3',
+  greeneryColorHex: '#5a8f54',
+  roadColorHex: '#5e646c',
+  buildingColorHex: '#9ea4ac',
+  detailsColorHex: '#9ca49b',
+} as const;
 
 export const WOOD_FINISHES: WoodFinish[] = [
   {
@@ -262,18 +283,6 @@ export const RELIEF_MATERIALS: ReliefMaterial[] = [
     roughness: 0.72,
     priceDeltaRsd: 300,
   },
-  {
-    id: 'cnc-beech',
-    nameSr: 'CNC Rezbarena Bukva',
-    nameEn: 'CNC Carved Beech Wood',
-    process: 'cnc',
-    hex: '#cfa87c',
-    waterHex: '#5f8799',
-    roadHex: '#bc9264',
-    parkHex: '#8d9b72',
-    roughness: 0.65,
-    priceDeltaRsd: 2400,
-  },
 ];
 
 export const MAP_PRESETS: MapPreset[] = [
@@ -350,7 +359,7 @@ export const WORKSHOP_CATEGORIES: WorkshopCategory[] = [
     id: 'maps',
     status: 'active',
     titleSr: '3D Mape u Drvenim Ramovima',
-    titleEn: 'Framed 3D Printed & CNC Maps',
+    titleEn: 'Framed 3D Printed Maps',
     descSr: 'Topografski reljefi i gradske mape po tvojoj želji, u ramovima od masivnog hrasta, oraha ili jasena.',
     descEn: 'Custom topographic reliefs and city street maps set inside hand-finished solid oak, walnut, or ash frames.',
     tagSr: 'Konfigurator aktivan',
