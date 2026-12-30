@@ -137,6 +137,7 @@ export interface Dictionary {
   waterCutoutHint: string;
   colorStyleLabel: string;
   colorStyleNatural: string;
+  colorStyleCustom: string;
   colorStyleMaterial: string;
   naturalColorsToggle: string;
   generatingUnified: string;
@@ -189,18 +190,20 @@ export interface Dictionary {
   customPlatesRows: string;
   customPlatesInsert: string;
   customPlatesOuter: string;
-  colorMode1: string;
-  colorMode2: string;
-  colorMode3: string;
-  colorMode4: string;
+  baseColorLabel: string;
+  waterColorLabelCutout: string;
+  waterColorLabelSolid: string;
   roadColorLabel: string;
   buildingColorLabel: string;
   greeneryColorLabel: string;
+  detailsColorLabel: string;
+  exportP3cBtn: string;
+  exportX2dBtn: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
   sr: {
-    brandTagline: 'Drvo · 3D Štampa · CNC · Srbija',
+    brandTagline: 'Drvo · 3D Štampa · Srbija',
     navStudio: '3D Map Studio',
     navCollection: 'Kolekcija',
     navProcess: 'Kako nastaje',
@@ -258,7 +261,7 @@ export const translations: Record<Language, Dictionary> = {
       'Pomeri i zumiraj mapu da izabereš kadar, podesi drveni ram, materijal i posvetu, pa dodaj gotov rad u porudžbinu.',
     step1Title: '1. Izaberi oblast na mapi',
     step2Title: '2. 3D pregled u drvenom ramu',
-    step3Title: '3. Podesi ram i materijal',
+    step3Title: '3. Podesi boje, slojeve i ram',
     searchPlaceholder: 'Pretraži mesto (npr. Beograd, Tara, Zlatibor, Novi Sad...)',
     searchButton: 'Nađi',
     searching: 'Tražim...',
@@ -300,7 +303,7 @@ export const translations: Record<Language, Dictionary> = {
       'Spoljni servis trenutno nije odgovorio — prikazan je proceduralni pregled. Klikni ponovo „Generiši” za ponovni pokušaj.',
     orderBarTitle: 'Tvoja konfiguracija je spremna',
     orderBarDesc:
-      'Produkcionu pripremu (3D štampa / CNC) radimo isključivo u našoj radionici nakon potvrde porudžbine.',
+      'Produkcionu 3D štampu (X2D / P3C) i drveni ram radimo u našoj radionici nakon potvrde porudžbine.',
     addToOrder: 'Dodaj u porudžbinu',
     addedToOrder: 'Dodato u porudžbinu!',
     totalPrice: 'Okvirna cena gotovog rada',
@@ -326,8 +329,8 @@ export const translations: Record<Language, Dictionary> = {
         desc: 'Naš server priprema tačne produkcione fajlove samo za potvrđene porudžbine i našu radionicu.',
       },
       {
-        title: '3. Štampa ili CNC rezbarenje',
-        desc: 'Mapa se štampa u mat filamentu visoke rezolucije ili se precizno rezbari na CNC mašini u bukvi, orahu ili šperu.',
+        title: '3. Precizna 3D štampa u bojama',
+        desc: 'Mapa se štampa u mat filamentu visoke rezolucije — višeslojno ili u do 7 boja.',
       },
       {
         title: '4. Ručno urađen drveni ram',
@@ -341,7 +344,7 @@ export const translations: Record<Language, Dictionary> = {
     drawerCopyOrder: 'Kopiraj rezime porudžbine',
     drawerCopied: 'Kopirano! Spreman za slanje',
     footerRights: '© 2026 žmi_radionica · Sva prava zadržana',
-    footerNote: 'Napravljeno za 3D štampu, CNC radionicu i ručnu obradu drveta u Srbiji.',
+    footerNote: 'Napravljeno za 3D štampu i ručnu obradu drveta u Srbiji.',
     cityTooLargeHint:
       'Savet: Za gradsku mapu sa zgradama, zumiraj bliže (širina oblasti ispod ~4 km) za najbolje detalje.',
     layersLabel: 'Slojevi mape (kombinuj reljef + grad)',
@@ -353,9 +356,10 @@ export const translations: Record<Language, Dictionary> = {
     waterCutoutLabel: 'Izrez za vodu (otvor do dna za sjajni sloj)',
     waterCutoutHint:
       'Proseca reke i jezera potpuno kroz reljef kako bi se ispod ubacio sjajni akril, folija ili epoksi sloj.',
-    colorStyleLabel: 'Prikaz boja u 3D pregledu',
+    colorStyleLabel: 'Boje mape (3D štampa)',
     colorStyleNatural: 'Prirodne boje',
-    colorStyleMaterial: 'Jedna boja',
+    colorStyleCustom: 'Prilagođene boje',
+    colorStyleMaterial: 'Prilagođene boje',
     naturalColorsToggle: 'Prirodne boje',
     generatingUnified: 'Generišem reljef i gradske slojeve...',
     markersLabel: 'Ikone / Markeri',
@@ -407,16 +411,18 @@ export const translations: Record<Language, Dictionary> = {
     customPlatesRows: 'Redovi',
     customPlatesInsert: 'Umetak',
     customPlatesOuter: 'Ram',
-    colorMode1: '1 boja',
-    colorMode2: '2 boje',
-    colorMode3: '3 boje',
-    colorMode4: '4 boje',
+    baseColorLabel: 'Boja osnove (teren)',
+    waterColorLabelCutout: 'Boja vode (podloga isečka)',
+    waterColorLabelSolid: 'Boja vode (štampana)',
     roadColorLabel: 'Boja ulica',
     buildingColorLabel: 'Boja zgrada',
-    greeneryColorLabel: 'Boja zelenila (4. filament)',
+    greeneryColorLabel: 'Boja zelenila / parkova',
+    detailsColorLabel: 'Boja detalja (P3C)',
+    exportP3cBtn: 'P3C 3MF (7 boja)',
+    exportX2dBtn: 'X2D Slojevi ZIP',
   },
   en: {
-    brandTagline: 'Wood · 3D Print · CNC · Serbia',
+    brandTagline: 'Wood · 3D Print · Serbia',
     navStudio: '3D Map Studio',
     navCollection: 'Workshop',
     navProcess: 'How It’s Made',
@@ -457,10 +463,10 @@ export const translations: Record<Language, Dictionary> = {
       'Combine terrain elevation, rivers, parks, roads & buildings',
       'Customize solid wood frames, finishes, engraving & glossy water cutouts',
     ],
-    heroBadge: 'Handcrafted in Serbia · 3D Print & CNC + Solid Wood',
+    heroBadge: 'Handcrafted in Serbia · 3D Printing + Solid Wood',
     heroTitle: 'Turn any place on Earth into a framed 3D relief map.',
     heroSubtitle:
-      'Pick any mountain, river, coastline, or city block. Preview your piece inside a solid wood frame while our workshop handles precision 3D printing and CNC carving.',
+      'Pick any mountain, river, coastline, or city block. Preview your piece inside a solid wood frame while our workshop handles precision multi-color 3D printing.',
     heroCtaPrimary: 'Launch 3D Map Studio',
     heroCtaSecondary: 'Explore the Workshop',
     heroStats: {
@@ -474,7 +480,7 @@ export const translations: Record<Language, Dictionary> = {
       'Pan and zoom to frame your exact location, choose your wooden frame and material, and add your finished piece to your order.',
     step1Title: '1. Select Area on Map',
     step2Title: '2. Live 3D Framed Preview',
-    step3Title: '3. Frame & Material',
+    step3Title: '3. Colors, Layers & Frame',
     searchPlaceholder: 'Search any place (e.g. Belgrade, Tara, Alps, Paris...)',
     searchButton: 'Find',
     searching: 'Searching...',
@@ -516,7 +522,7 @@ export const translations: Record<Language, Dictionary> = {
       'External map data service did not respond — showing procedural preview. Click Generate again to retry live fetch.',
     orderBarTitle: 'Your configuration is ready',
     orderBarDesc:
-      'Production files for 3D printing and CNC carving are generated securely in our workshop after your order is confirmed.',
+      'High-detail 3D printing (X2D / P3C) and solid wood framing are handled in our workshop after order confirmation.',
     addToOrder: 'Add to Order',
     addedToOrder: 'Added to Order!',
     totalPrice: 'Estimated Finished Piece',
@@ -542,8 +548,8 @@ export const translations: Record<Language, Dictionary> = {
         desc: 'Our private backend prepares high-resolution fabrication files strictly for confirmed orders inside our workshop.',
       },
       {
-        title: '3. Precision 3D Print or CNC',
-        desc: 'We print high-resolution matte topographic reliefs or CNC-carve solid beech, walnut, and birch layers.',
+        title: '3. Precision Multi-Color 3D Print',
+        desc: 'We print high-resolution matte topographic and city reliefs — grouped layers or up to 7 colors.',
       },
       {
         title: '4. Hand-Finished Wood Frame',
@@ -557,7 +563,7 @@ export const translations: Record<Language, Dictionary> = {
     drawerCopyOrder: 'Copy Order Summary',
     drawerCopied: 'Copied! Ready to send',
     footerRights: '© 2026 žmi_radionica · All rights reserved',
-    footerNote: 'Crafted for 3D printing, CNC carving, and woodworking in Serbia.',
+    footerNote: 'Crafted for 3D printing and solid woodworking in Serbia.',
     cityTooLargeHint:
       'Tip: For crisp 3D buildings in City mode, zoom in closer (selection width under ~4 km).',
     layersLabel: 'Map Layers (combine terrain + city)',
@@ -569,9 +575,10 @@ export const translations: Record<Language, Dictionary> = {
     waterCutoutLabel: 'Water Cutout (through-hole for glossy layer)',
     waterCutoutHint:
       'Cuts rivers and lakes completely through so you can place a glossy acrylic, foil, or resin layer beneath.',
-    colorStyleLabel: '3D Preview Coloring',
+    colorStyleLabel: 'Map Colors (3D Print)',
     colorStyleNatural: 'Natural Colors',
-    colorStyleMaterial: 'One Color',
+    colorStyleCustom: 'Custom Colors',
+    colorStyleMaterial: 'Custom Colors',
     naturalColorsToggle: 'Natural Colors',
     generatingUnified: 'Generating terrain & city layers...',
     markersLabel: 'Icon Markers',
@@ -623,12 +630,14 @@ export const translations: Record<Language, Dictionary> = {
     customPlatesRows: 'Rows',
     customPlatesInsert: 'Insert',
     customPlatesOuter: 'Outer',
-    colorMode1: '1 Color',
-    colorMode2: '2 Colors',
-    colorMode3: '3 Colors',
-    colorMode4: '4 Colors',
+    baseColorLabel: 'Base Color (Terrain)',
+    waterColorLabelCutout: 'Water Color (Cutout Backing)',
+    waterColorLabelSolid: 'Water Color (Printed)',
     roadColorLabel: 'Roads Color',
     buildingColorLabel: 'Buildings Color',
-    greeneryColorLabel: 'Greenery color (4th filament)',
+    greeneryColorLabel: 'Greenery / Parks Color',
+    detailsColorLabel: 'Details Color (P3C)',
+    exportP3cBtn: 'P3C 3MF (7 colors)',
+    exportX2dBtn: 'X2D Layers ZIP',
   },
 };

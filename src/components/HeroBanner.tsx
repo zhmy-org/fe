@@ -67,9 +67,9 @@ export function HeroBanner({ t }: HeroBannerProps) {
               </div>
             </div>
             <div className="hero-card-chips">
-              <span>STL · 270×270 mm</span>
-              <span>16-bit CNC PNG</span>
-              <span>SVG Layers</span>
+              <span>3MF · P3C 7 Boja</span>
+              <span>X2D Slojevi</span>
+              <span>STL · 190×190 mm</span>
             </div>
           </div>
         </div>

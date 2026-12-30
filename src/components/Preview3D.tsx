@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
+  AdminExportFormat,
   FabricationSettings,
   FrameSize,
   PrintabilityReport,
@@ -34,10 +35,10 @@ interface Preview3DProps {
   isLoading: boolean;
   errorMessage: string | null;
   canAdminExport?: boolean;
-  exportingFormat?: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json' | null;
+  exportingFormat?: AdminExportFormat | null;
   checkingPrintability?: boolean;
   printabilityReport?: PrintabilityReport | null;
-  onAdminExport?: (format: '3mf' | 'stl' | 'pins-stl' | 'png' | 'svg' | 'json') => void;
+  onAdminExport?: (format: AdminExportFormat) => void;
   onToggleMarkerMount?: () => void;
   onToggleMapProvider?: () => void;
   onCheckPrintability?: () => void;
@@ -312,7 +313,7 @@ export function Preview3D({
       const useVertColors = isNatural && hasVertColors;
 
       const baseMat = new THREE.MeshStandardMaterial({
-        color: useVertColors ? '#ffffff' : material.hex,
+        color: useVertColors ? '#ffffff' : settings.baseColorHex || material.hex,
         vertexColors: useVertColors,
         roughness: material.roughness,
         metalness: 0.03,
@@ -321,20 +322,16 @@ export function Preview3D({
         shadowSide: THREE.FrontSide,
       });
       const waterMat = new THREE.MeshStandardMaterial({
-        color: isNatural ? '#2a7ab8' : material.hex,
-        roughness: isNatural ? 0.16 : material.roughness,
-        metalness: isNatural ? 0.15 : 0.03,
+        color: settings.waterColorHex || (isNatural ? '#2a7ab8' : '#1767a3'),
+        roughness: 0.16,
+        metalness: 0.15,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
       const parkMat = new THREE.MeshStandardMaterial({
-        color: isNatural
-          ? '#5a8f54'
-          : settings.filamentColorCount >= 4
-            ? settings.greeneryColorHex
-            : material.hex,
-        roughness: isNatural ? 0.85 : material.roughness,
+        color: isNatural ? '#5a8f54' : settings.greeneryColorHex,
+        roughness: 0.85,
         wireframe: settings.wireframe,
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
@@ -347,7 +344,11 @@ export function Preview3D({
       const useBldgVertColors = isNatural && hasBldgColors;
 
       const detailMat = new THREE.MeshStandardMaterial({
-        color: useDetailVertColors ? '#ffffff' : isNatural ? '#9ca49b' : material.hex,
+        color: useDetailVertColors
+          ? '#ffffff'
+          : isNatural
+            ? '#9ca49b'
+            : settings.detailsColorHex,
         vertexColors: useDetailVertColors,
         roughness: material.roughness,
         metalness: 0.03,
@@ -360,9 +361,7 @@ export function Preview3D({
           ? '#ffffff'
           : isNatural
             ? '#5e646c'
-            : settings.filamentColorCount >= 2
-              ? settings.roadColorHex
-              : material.hex,
+            : settings.roadColorHex,
         vertexColors: useRoadVertColors,
         roughness: 0.74,
         wireframe: settings.wireframe,
@@ -374,9 +373,7 @@ export function Preview3D({
           ? '#ffffff'
           : isNatural
             ? '#9ea4ac'
-            : settings.filamentColorCount >= 3
-              ? settings.buildingColorHex
-              : material.hex,
+            : settings.buildingColorHex,
         vertexColors: useBldgVertColors,
         roughness: Math.max(0.45, material.roughness - 0.12),
         metalness: 0.04,
@@ -418,7 +415,7 @@ export function Preview3D({
       }
       zUpGroup.add(previewGroup);
 
-      // Glossy blue backing sheet sitting beneath water cutout through-holes
+      // Water backing sheet sitting beneath water cutout through-holes (uses chosen waterColorHex!)
       if (previewModel.hasWaterCutout) {
         const glossyGeom = new THREE.PlaneGeometry(
           frame.innerWidthMm - 0.4,
@@ -427,7 +424,7 @@ export function Preview3D({
         const lipZ = Math.max(0.3, settings.baseThicknessMm * 0.12);
         glossyGeom.translate(0, 0, Math.max(0.08, lipZ - 0.04));
         const glossyMat = new THREE.MeshStandardMaterial({
-          color: '#1767a3',
+          color: settings.waterColorHex || '#1767a3',
           roughness: 0.08,
           metalness: 0.25,
         });
@@ -671,11 +668,11 @@ export function Preview3D({
                   </span>
                 </button>
               )}
-              {(['3mf', 'stl', 'pins-stl', 'png', 'svg', 'json'] as const).map((fmt) => (
+              {(['3mf', 'x2d-layers', 'stl', 'pins-stl', 'json'] as const).map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
-                  className={`tool-chip ${fmt === '3mf' ? 'active' : ''}`}
+                  className={`tool-chip ${fmt === '3mf' || fmt === 'x2d-layers' ? 'active' : ''}`}
                   disabled={
                     Boolean(exportingFormat) ||
                     (fmt === 'pins-stl' && settings.markers.length === 0)
@@ -688,12 +685,12 @@ export function Preview3D({
                     <Download size={13} />
                   )}
                   <span>
-                    {fmt === 'png'
-                      ? '16-bit PNG'
-                      : fmt === 'pins-stl'
-                        ? t.pinsStlBtn
-                        : fmt === '3mf'
-                          ? 'Bambu 3MF'
+                    {fmt === '3mf'
+                      ? t.exportP3cBtn
+                      : fmt === 'x2d-layers'
+                        ? t.exportX2dBtn
+                        : fmt === 'pins-stl'
+                          ? t.pinsStlBtn
                           : fmt.toUpperCase()}
                   </span>
                 </button>
