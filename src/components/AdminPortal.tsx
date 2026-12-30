@@ -128,11 +128,12 @@ export function AdminPortal({
     payload: AdminOrder['items'][number]['mapConfig'],
     format: '3mf' | 'x2d-layers' | 'stl' | 'pins-stl' | 'json'
   ) => {
+    if (!payload || !('bounds' in payload)) return;
     const key = `${orderItemId}:${format}`;
     setExportingKey(key);
     setErrorMsg(null);
     try {
-      const file = await downloadAdminExportApi(payload, format);
+      const file = await downloadAdminExportApi(payload as Parameters<typeof downloadAdminExportApi>[0], format);
       setToastMsg(`${t.adminDownloaded}: ${file}`);
       window.setTimeout(() => setToastMsg(null), 3500);
     } catch (err) {
@@ -322,49 +323,62 @@ export function AdminPortal({
 
                 <h4>{t.adminItemsTitle}</h4>
                 <div className="admin-items-list">
-                  {selectedOrder.items.map((item) => (
-                    <div key={item.id} className="admin-item-card">
-                      <div>
-                        <strong>{item.title}</strong>
-                        {item.subtitle && <span className="order-sub"> ({item.subtitle})</span>}
-                        <p className="order-sub">
-                          {item.frameSizeLabel} · {item.woodFinishLabel} · {item.materialLabel} · {item.dimensionsMm}
-                        </p>
-                        {(item.mapConfig.markers?.length ?? 0) > 0 && (
+                  {selectedOrder.items.map((item) => {
+                    const isPbn = item.mode === 'paint-by-numbers';
+                    const markers =
+                      item.mapConfig &&
+                      'markers' in item.mapConfig &&
+                      Array.isArray(item.mapConfig.markers)
+                        ? (item.mapConfig.markers as Array<{ icon: string }>)
+                        : [];
+                    return (
+                      <div key={item.id} className="admin-item-card">
+                        <div>
+                          <strong>{item.title}</strong>
+                          {item.subtitle && <span className="order-sub"> ({item.subtitle})</span>}
                           <p className="order-sub">
-                            {t.markersLabel}: {item.mapConfig.markers?.map((m) => m.icon).join(', ')}
+                            {item.frameSizeLabel} · {item.woodFinishLabel} · {item.materialLabel} · {item.dimensionsMm}
                           </p>
+                          {markers.length > 0 && (
+                            <p className="order-sub">
+                              {t.markersLabel}: {markers.map((m) => m.icon).join(', ')}
+                            </p>
+                          )}
+                        </div>
+                        {!isPbn ? (
+                          <div className="admin-export-btns">
+                            {(['3mf', 'x2d-layers', 'stl', 'json'] as const).map((fmt) => {
+                              const k = `${item.id}:${fmt}`;
+                              const fmtLabel =
+                                fmt === '3mf'
+                                  ? 'P3C 3MF'
+                                  : fmt === 'x2d-layers'
+                                    ? 'X2D ZIP'
+                                    : fmt.toUpperCase();
+                              return (
+                                <button
+                                  key={fmt}
+                                  type="button"
+                                  className={`tool-chip ${fmt === '3mf' || fmt === 'x2d-layers' ? 'active' : ''}`}
+                                  disabled={exportingKey === k}
+                                  onClick={() => void handleExportItem(item.id, item.mapConfig, fmt)}
+                                >
+                                  {exportingKey === k ? (
+                                    <Loader2 size={13} className="spin" />
+                                  ) : (
+                                    <Download size={13} />
+                                  )}
+                                  <span>{fmtLabel}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <span className="order-sub">PBN Kit</span>
                         )}
                       </div>
-                      <div className="admin-export-btns">
-                        {(['3mf', 'x2d-layers', 'stl', 'json'] as const).map((fmt) => {
-                          const k = `${item.id}:${fmt}`;
-                          const fmtLabel =
-                            fmt === '3mf'
-                              ? 'P3C 3MF'
-                              : fmt === 'x2d-layers'
-                                ? 'X2D ZIP'
-                                : fmt.toUpperCase();
-                          return (
-                            <button
-                              key={fmt}
-                              type="button"
-                              className={`tool-chip ${fmt === '3mf' || fmt === 'x2d-layers' ? 'active' : ''}`}
-                              disabled={exportingKey === k}
-                              onClick={() => void handleExportItem(item.id, item.mapConfig, fmt)}
-                            >
-                              {exportingKey === k ? (
-                                <Loader2 size={13} className="spin" />
-                              ) : (
-                                <Download size={13} />
-                              )}
-                              <span>{fmtLabel}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {allowedNext.length > 0 && (

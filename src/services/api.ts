@@ -7,6 +7,13 @@ import {
   OrderCounts,
   OrderItem,
   OrderStatus,
+  PbnFormatId,
+  PbnFrameOption,
+  PbnOrientation,
+  PbnPresetsResponse,
+  PbnPreviewResponse,
+  PbnStyle,
+  PbnTier,
   PrintabilityReport,
   Tier1PreviewResponse,
 } from '../types/map';
@@ -303,4 +310,47 @@ export async function downloadAdminExportApi(
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   return filename;
+}
+
+export async function fetchPbnPresets(): Promise<PbnPresetsResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/pbn/presets`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  return (await res.json()) as PbnPresetsResponse;
+}
+
+export async function fetchPbnPreview(
+  payload: {
+    presetId?: string;
+    imageBase64?: string;
+    formatId?: PbnFormatId;
+    frameOption?: PbnFrameOption;
+    tier: PbnTier;
+    style?: PbnStyle;
+    simplifyBackground?: boolean;
+    orient?: PbnOrientation;
+    cropOffsetX?: number;
+    cropOffsetY?: number;
+    showTint?: boolean;
+  },
+  signal?: AbortSignal
+): Promise<PbnPreviewResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/pbn/preview`, {
+    method: 'POST',
+    credentials: 'include',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  return (await res.json()) as PbnPreviewResponse;
 }

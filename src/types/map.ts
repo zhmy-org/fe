@@ -234,27 +234,27 @@ export interface OrderItem {
   createdAt: string;
   title: string;
   subtitle: string;
-  mode: MapMode;
+  mode: MapMode | 'paint-by-numbers';
   frameSizeLabel: string;
   woodFinishLabel: string;
   materialLabel: string;
   bounds: GeoBounds;
   priceRsd: number;
   dimensionsMm: string;
-  mapConfig: MapPreviewRequest;
+  mapConfig?: MapPreviewRequest | Record<string, unknown>;
 }
 
 export interface AdminOrderItem {
   id: string;
   title: string;
   subtitle: string;
-  mode: MapMode;
+  mode: MapMode | 'paint-by-numbers';
   frameSizeLabel: string;
   woodFinishLabel: string;
   materialLabel: string;
   dimensionsMm: string;
   priceRsd: number;
-  mapConfig: MapPreviewRequest;
+  mapConfig?: MapPreviewRequest | Record<string, unknown>;
 }
 
 export interface OrderStatusEvent {
@@ -307,4 +307,141 @@ export interface PrintabilityReport {
   bridgeOverhangTriangles: number;
   hasBridgeSpansOverCutout: boolean;
   warnings: string[];
+}
+
+export type PbnTier = 'express' | 'beginner' | 'advanced';
+export type PbnStyle = 'natural' | 'graphite-noir' | 'cartoon' | 'artistic';
+export type PbnOrientation = 'auto' | 'portrait' | 'landscape';
+export type PbnFormatId =
+  | 'a4-21x30'
+  | 'square-30x30'
+  | 'standard-30x40'
+  | 'diptych-2x30x40'
+  | 'triptych-3x30x40'
+  | 'large-40x50'
+  | 'large-50x70';
+export type PbnFrameOption = 'stretched-only' | 'wooden-frame';
+
+export interface PbnFormatConfigDto {
+  id: PbnFormatId;
+  labelSr: string;
+  labelEn: string;
+  badgeSr: string;
+  badgeEn: string;
+  descSr: string;
+  descEn: string;
+  panelWidthMm: number;
+  panelHeightMm: number;
+  panelCount: number;
+  basePriceRsd: number;
+  woodenFrameAddOnRsd: number;
+  leadTimeSr: string;
+  leadTimeEn: string;
+  isOutsourcedLarge: boolean;
+  recommendedTier: PbnTier;
+}
+
+export interface PbnPromoConfigDto {
+  freeShippingThresholdRsd: number;
+  standardShippingRsd: number;
+  bundleMinItems: number;
+  bundleDiscountPercent: number;
+  pickupLocationSr: string;
+  pickupLocationEn: string;
+}
+
+export interface PbnStyleMetaDto {
+  id: PbnStyle;
+  labelSr: string;
+  labelEn: string;
+  descSr: string;
+  descEn: string;
+}
+
+export interface PbnPresetDto {
+  id: string;
+  titleSr: string;
+  titleEn: string;
+  descSr: string;
+  descEn: string;
+  recommendedTier: PbnTier;
+  thumbnailDataUrl: string | null;
+}
+
+export interface PbnTierConfigDto {
+  id: PbnTier;
+  labelSr: string;
+  labelEn: string;
+  paintTimeSr: string;
+  paintTimeEn: string;
+  widthMm: number;
+  heightMm: number;
+  colorCount: number;
+  defaultSpeckMm: number;
+  brushes: string[];
+  priceRsd: number;
+  priceDeltaRsd: number;
+}
+
+export interface PbnPresetsResponse {
+  presets: PbnPresetDto[];
+  formats: Record<PbnFormatId, PbnFormatConfigDto>;
+  tiers: Record<PbnTier, PbnTierConfigDto>;
+  styles: PbnStyleMetaDto[];
+  promo: PbnPromoConfigDto;
+  paletteName: string;
+}
+
+export interface PbnPreviewPot {
+  potNumber: number;
+  bottleId: string;
+  brandCode: string;
+  nameEn: string;
+  nameSr: string;
+  hex: string;
+  opacity: string;
+  coatsHint: string;
+  luminanceGroup: string;
+  areaPercent: number;
+  areaCm2: number;
+  estimatedMl: number;
+  pots3mlCount: number;
+}
+
+export interface PbnCropMetaDto {
+  canPanX: boolean;
+  canPanY: boolean;
+  cropOffsetX: number;
+  cropOffsetY: number;
+  cropBoxNorm: { x: number; y: number; w: number; h: number };
+}
+
+export interface PbnPreviewResponse {
+  formatId: PbnFormatId;
+  frameOption: PbnFrameOption;
+  panelCount: number;
+  panelMm: { width: number; height: number };
+  leadTimeSr: string;
+  leadTimeEn: string;
+  isOutsourcedLarge: boolean;
+  effectiveOrientation: 'portrait' | 'landscape' | 'square';
+  cropMeta: PbnCropMetaDto;
+  fullSourcePreviewDataUrl: string;
+  tier: PbnTier;
+  style: PbnStyle;
+  simplifyBackground: boolean;
+  canvasMm: { width: number; height: number };
+  estimatedPriceRsd: number;
+  brushesIncluded: string[];
+  sourceResolutionPx: { width: number; height: number; status: string };
+  contrastSpanL: number;
+  totalRegions: number;
+  labeledRegions: number;
+  skippedTinyRegions: number;
+  mergedSpecks: number;
+  deduplicatedOutlinePaths: number;
+  originalPreviewDataUrl: string;
+  paintedPreviewDataUrl: string;
+  lineArtPreviewDataUrl: string;
+  pots: PbnPreviewPot[];
 }

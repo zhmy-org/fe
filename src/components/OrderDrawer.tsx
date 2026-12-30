@@ -1,11 +1,21 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, Copy, Loader2, Trash2, X } from 'lucide-react';
-import { AuthUser, Currency, OrderItem } from '../types/map';
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Loader2,
+  MapPin,
+  Trash2,
+  Truck,
+  X,
+} from 'lucide-react';
+import { AuthUser, Currency, Language, OrderItem } from '../types/map';
 import { Dictionary, formatPrice } from '../i18n/translations';
 import { createOrderApi } from '../services/api';
 
 interface OrderDrawerProps {
   open: boolean;
+  lang: Language;
   t: Dictionary;
   currency: Currency;
   user: AuthUser | null;
@@ -15,8 +25,14 @@ interface OrderDrawerProps {
   onOrderCreated: (orderNumber: string) => void;
 }
 
+const FREE_SHIPPING_THRESHOLD_RSD = 4500;
+const STANDARD_SHIPPING_RSD = 400;
+const BUNDLE_MIN_ITEMS = 2;
+const BUNDLE_DISCOUNT_PERCENT = 10;
+
 export function OrderDrawer({
   open,
+  lang,
   t,
   currency,
   user,
@@ -26,6 +42,7 @@ export function OrderDrawer({
   onOrderCreated,
 }: OrderDrawerProps) {
   const [copied, setCopied] = useState(false);
+  const [deliveryMethod, setDeliveryMethod] = useState<'courier' | 'pickup'>('courier');
   const [customerName, setCustomerName] = useState(user?.name ?? '');
   const [customerEmail, setCustomerEmail] = useState(user?.email ?? '');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -35,20 +52,52 @@ export function OrderDrawer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createdOrderNumber, setCreatedOrderNumber] = useState<string | null>(null);
 
+  const sr = lang === 'sr';
+
   if (!open) return null;
 
-  const totalRsd = items.reduce((sum, item) => sum + item.priceRsd, 0);
+  const subtotalRsd = items.reduce((sum, item) => sum + item.priceRsd, 0);
+  const hasBundleDiscount = items.length >= BUNDLE_MIN_ITEMS;
+  const bundleDiscountRsd = hasBundleDiscount
+    ? Math.round((subtotalRsd * BUNDLE_DISCOUNT_PERCENT) / 100)
+    : 0;
+  const afterDiscountRsd = Math.max(0, subtotalRsd - bundleDiscountRsd);
+  const freeShippingUnlocked = afterDiscountRsd >= FREE_SHIPPING_THRESHOLD_RSD;
+  const remainingForFreeRsd = Math.max(0, FREE_SHIPPING_THRESHOLD_RSD - afterDiscountRsd);
+  const freeShipProgress = Math.min(
+    100,
+    Math.round((afterDiscountRsd / FREE_SHIPPING_THRESHOLD_RSD) * 100)
+  );
+  const shippingRsd =
+    deliveryMethod === 'pickup' || freeShippingUnlocked ? 0 : STANDARD_SHIPPING_RSD;
+  const grandTotalRsd = afterDiscountRsd + shippingRsd;
 
   const handleCopy = async () => {
+    const deliveryLine =
+      deliveryMethod === 'pickup'
+        ? sr
+          ? 'Lično preuzimanje (Zemun / Novi Beograd) — Besplatno'
+          : 'Local pickup (Zemun / New Belgrade) — Free'
+        : `${sr ? 'Kurirska dostava (Srbija)' : 'Courier delivery (Serbia)'} — ${
+            shippingRsd === 0 ? (sr ? 'Besplatno' : 'Free') : formatPrice(shippingRsd, currency)
+          }`;
+
     const lines = [
-      'žmi_radionica — Porudžbina 3D Mape',
+      'žmi_radionica — Porudžbina',
       '----------------------------------',
       ...items.map(
         (it, i) =>
-          `${i + 1}. ${it.title}${it.subtitle ? ` (${it.subtitle})` : ''} | ${it.mode.toUpperCase()} | ${it.frameSizeLabel} | ${it.woodFinishLabel} | ${it.materialLabel} | ${it.dimensionsMm} | ${formatPrice(it.priceRsd, currency)}`
+          `${i + 1}. ${it.title}${it.subtitle ? ` (${it.subtitle})` : ''} | ${it.frameSizeLabel} | ${it.woodFinishLabel} | ${it.materialLabel} | ${it.dimensionsMm} | ${formatPrice(it.priceRsd, currency)}`
       ),
       '----------------------------------',
-      `${t.drawerTotal}: ${formatPrice(totalRsd, currency)}`,
+      `${sr ? 'Međuzbir' : 'Subtotal'}: ${formatPrice(subtotalRsd, currency)}`,
+      ...(hasBundleDiscount
+        ? [
+            `${sr ? `Popust za ${BUNDLE_MIN_ITEMS}+ seta (−${BUNDLE_DISCOUNT_PERCENT}%)` : `Bundle discount (${BUNDLE_MIN_ITEMS}+ items, −${BUNDLE_DISCOUNT_PERCENT}%)`}: −${formatPrice(bundleDiscountRsd, currency)}`,
+          ]
+        : []),
+      `${sr ? 'Preuzimanje' : 'Delivery'}: ${deliveryLine}`,
+      `${t.drawerTotal}: ${formatPrice(grandTotalRsd, currency)}`,
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -64,11 +113,18 @@ export function OrderDrawer({
     setErrorMsg(null);
     setSubmitting(true);
     try {
+      const resolvedAddress =
+        deliveryMethod === 'pickup'
+          ? sr
+            ? 'Lično preuzimanje — Zemun / Novi Beograd'
+            : 'Local pickup — Zemun / New Belgrade'
+          : shippingAddress.trim();
+
       const order = await createOrderApi({
         customerName: (customerName || user?.name || '').trim(),
         customerEmail: (customerEmail || user?.email || '').trim(),
         customerPhone: customerPhone.trim(),
-        shippingAddress: shippingAddress.trim(),
+        shippingAddress: resolvedAddress,
         customerNote: customerNote.trim(),
         currency,
         items,
@@ -119,40 +175,77 @@ export function OrderDrawer({
           ) : (
             <>
               <ul className="order-list">
-                {items.map((item) => (
-                  <li key={item.id} className="order-item">
-                    <div className="order-item-main">
-                      <strong>{item.title}</strong>
-                      {item.subtitle && (
-                        <span className="order-sub">{item.subtitle}</span>
-                      )}
-                      <div className="order-meta">
-                        <span>{item.frameSizeLabel}</span>
-                        <span>·</span>
-                        <span>{item.woodFinishLabel}</span>
-                        <span>·</span>
-                        <span>{item.materialLabel}</span>
+                {items.map((item) => {
+                  const markerCount =
+                    item.mapConfig && 'markers' in item.mapConfig && Array.isArray(item.mapConfig.markers)
+                      ? item.mapConfig.markers.length
+                      : 0;
+                  return (
+                    <li key={item.id} className="order-item">
+                      <div className="order-item-main">
+                        <strong>{item.title}</strong>
+                        {item.subtitle && (
+                          <span className="order-sub">{item.subtitle}</span>
+                        )}
+                        <div className="order-meta">
+                          <span>{item.frameSizeLabel}</span>
+                          <span>·</span>
+                          <span>{item.woodFinishLabel}</span>
+                          <span>·</span>
+                          <span>{item.materialLabel}</span>
+                        </div>
+                        {markerCount > 0 && (
+                          <span className="order-sub">
+                            {t.markersLabel}: {markerCount}
+                          </span>
+                        )}
                       </div>
-                      {(item.mapConfig.markers?.length ?? 0) > 0 && (
-                        <span className="order-sub">
-                          {t.markersLabel}: {item.mapConfig.markers?.length}
-                        </span>
-                      )}
-                    </div>
-                    <div className="order-item-right">
-                      <strong>{formatPrice(item.priceRsd, currency)}</strong>
-                      <button
-                        type="button"
-                        className="btn-remove"
-                        onClick={() => onRemove(item.id)}
-                        title={t.drawerRemove}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </li>
-                ))}
+                      <div className="order-item-right">
+                        <strong>{formatPrice(item.priceRsd, currency)}</strong>
+                        <button
+                          type="button"
+                          className="btn-remove"
+                          onClick={() => onRemove(item.id)}
+                          title={t.drawerRemove}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
+
+              <div
+                className="drawer-delivery-toggle"
+                role="radiogroup"
+                aria-label={sr ? 'Način dostave' : 'Delivery method'}
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={deliveryMethod === 'courier'}
+                  className={deliveryMethod === 'courier' ? 'is-active' : ''}
+                  onClick={() => setDeliveryMethod('courier')}
+                >
+                  <Truck size={14} />
+                  <span>{sr ? 'Kurirska dostava (Srbija)' : 'Courier delivery (Serbia)'}</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={deliveryMethod === 'pickup'}
+                  className={deliveryMethod === 'pickup' ? 'is-active' : ''}
+                  onClick={() => setDeliveryMethod('pickup')}
+                >
+                  <MapPin size={14} />
+                  <span>
+                    {sr
+                      ? 'Lično preuzimanje (Zemun / Novi Beograd)'
+                      : 'Local pickup (Zemun / New Belgrade)'}
+                  </span>
+                </button>
+              </div>
 
               <form id="checkout-order-form" className="checkout-form" onSubmit={handleSubmit}>
                 <h4>{t.checkoutTitle}</h4>
@@ -179,14 +272,16 @@ export function OrderDrawer({
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder={t.checkoutPhonePlaceholder}
                 />
-                <input
-                  type="text"
-                  required
-                  minLength={5}
-                  value={shippingAddress}
-                  onChange={(e) => setShippingAddress(e.target.value)}
-                  placeholder={t.checkoutAddressPlaceholder}
-                />
+                {deliveryMethod === 'courier' && (
+                  <input
+                    type="text"
+                    required
+                    minLength={5}
+                    value={shippingAddress}
+                    onChange={(e) => setShippingAddress(e.target.value)}
+                    placeholder={t.checkoutAddressPlaceholder}
+                  />
+                )}
                 <textarea
                   rows={2}
                   maxLength={500}
@@ -202,9 +297,65 @@ export function OrderDrawer({
 
         {!createdOrderNumber && items.length > 0 && (
           <div className="drawer-footer">
+            {deliveryMethod === 'courier' && (
+              <div className={`drawer-promo-bar ${freeShippingUnlocked ? 'is-unlocked' : ''}`}>
+                <div className="drawer-promo-text">
+                  {freeShippingUnlocked ? (
+                    <strong>
+                      {sr ? '✓ Besplatna dostava uključena!' : '✓ Free shipping unlocked!'}
+                    </strong>
+                  ) : (
+                    <span>
+                      {sr
+                        ? `Dodaj još ${formatPrice(remainingForFreeRsd, currency)} za besplatnu dostavu`
+                        : `Add ${formatPrice(remainingForFreeRsd, currency)} more for free shipping`}
+                    </span>
+                  )}
+                </div>
+                <div className="drawer-promo-track">
+                  <div className="drawer-promo-fill" style={{ width: `${freeShipProgress}%` }} />
+                </div>
+              </div>
+            )}
+
+            <div className="drawer-summary-lines">
+              <div className="drawer-summary-line">
+                <span>{sr ? 'Međuzbir' : 'Subtotal'}</span>
+                <span>{formatPrice(subtotalRsd, currency)}</span>
+              </div>
+              {hasBundleDiscount && (
+                <div className="drawer-summary-line drawer-discount-row">
+                  <span>
+                    {sr
+                      ? `Popust za ${BUNDLE_MIN_ITEMS}+ seta (−${BUNDLE_DISCOUNT_PERCENT}%)`
+                      : `Bundle discount (${BUNDLE_MIN_ITEMS}+ items, −${BUNDLE_DISCOUNT_PERCENT}%)`}
+                  </span>
+                  <span>−{formatPrice(bundleDiscountRsd, currency)}</span>
+                </div>
+              )}
+              <div className="drawer-summary-line">
+                <span>
+                  {deliveryMethod === 'pickup'
+                    ? sr
+                      ? 'Lično preuzimanje'
+                      : 'Local pickup'
+                    : sr
+                      ? 'Dostava'
+                      : 'Shipping'}
+                </span>
+                <span>
+                  {shippingRsd === 0
+                    ? sr
+                      ? 'Besplatno'
+                      : 'Free'
+                    : formatPrice(shippingRsd, currency)}
+                </span>
+              </div>
+            </div>
+
             <div className="drawer-total-row">
               <span>{t.drawerTotal}</span>
-              <strong>{formatPrice(totalRsd, currency)}</strong>
+              <strong>{formatPrice(grandTotalRsd, currency)}</strong>
             </div>
             <button
               type="submit"
