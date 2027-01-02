@@ -762,6 +762,7 @@ export default function App() {
                         settings={effectiveSettings}
                         previewModel={previewModel}
                         framePreviewMode="custom"
+                        allowFullscreen={activeTab === 'map'}
                         isLoading={isGenerating}
                         errorMessage={previewError}
                         canAdminExport={canAdminExport}

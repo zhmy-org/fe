@@ -9,6 +9,8 @@ import {
   Eye,
   Grid3x3,
   Loader2,
+  Maximize2,
+  Minimize2,
   Palette,
   RotateCcw,
   ShieldCheck,
@@ -34,6 +36,7 @@ interface Preview3DProps {
   settings: FabricationSettings;
   previewModel: DecodedPreviewModel | null;
   framePreviewMode?: 'gray' | 'custom';
+  allowFullscreen?: boolean;
   isLoading: boolean;
   errorMessage: string | null;
   canAdminExport?: boolean;
@@ -150,6 +153,7 @@ export function Preview3D({
   settings,
   previewModel,
   framePreviewMode = 'custom',
+  allowFullscreen = false,
   isLoading,
   errorMessage,
   canAdminExport = false,
@@ -172,6 +176,31 @@ export function Preview3D({
   const requestRenderRef = useRef<() => void>(() => undefined);
   const zoomHintTimerRef = useRef<number | null>(null);
   const [showZoomHint, setShowZoomHint] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const isFullscreenRef = useRef(false);
+  isFullscreenRef.current = isFullscreen;
+
+  useEffect(() => {
+    if (!allowFullscreen) {
+      setIsFullscreen(false);
+    }
+  }, [allowFullscreen]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -300,7 +329,7 @@ export function Preview3D({
     // Separate page scroll from 3D zoom: Ctrl/Cmd + wheel or trackpad pinch zooms camera;
     // plain wheel / two-finger scroll stops before OrbitControls so the page scrolls naturally.
     const handleWheelCapture = (ev: WheelEvent) => {
-      if (ev.ctrlKey || ev.metaKey) {
+      if (isFullscreenRef.current || ev.ctrlKey || ev.metaKey) {
         ev.preventDefault();
         if (zoomHintTimerRef.current !== null) {
           window.clearTimeout(zoomHintTimerRef.current);
@@ -658,7 +687,7 @@ export function Preview3D({
   const stats = previewModel?.stats ?? null;
 
   return (
-    <div className="panel-card preview-card">
+    <div className={`panel-card preview-card ${allowFullscreen && isFullscreen ? 'is-fullscreen' : ''}`}>
       <div className="panel-header">
         <h3 className="panel-title">
           <Box size={18} />
@@ -713,6 +742,17 @@ export function Preview3D({
           >
             <RotateCcw size={14} />
           </button>
+          {allowFullscreen && (
+            <button
+              type="button"
+              className={`tool-chip ${isFullscreen ? 'active' : ''}`}
+              onClick={() => setIsFullscreen((v) => !v)}
+              title={isFullscreen ? t.fullscreenExit : t.fullscreenEnter}
+            >
+              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              <span>{isFullscreen ? t.fullscreenExit : t.fullscreenEnter}</span>
+            </button>
+          )}
         </div>
       </div>
 
