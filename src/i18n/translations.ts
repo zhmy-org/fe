@@ -246,6 +246,8 @@ export interface Dictionary {
   stepBackToArea: string;
   stepNextToFrame: string;
   stepBackToMap: string;
+  fullscreenEnter: string;
+  fullscreenExit: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -514,6 +516,8 @@ export const translations: Record<Language, Dictionary> = {
     stepBackToArea: 'Nazad na izbor oblasti',
     stepNextToFrame: 'Nastavi na izbor rama',
     stepBackToMap: 'Nazad na podešavanje mape',
+    fullscreenEnter: 'Ceo ekran',
+    fullscreenExit: 'Zatvori',
   },
   en: {
     brandTagline: 'Wood · 3D Print · Serbia',
@@ -780,5 +784,7 @@ export const translations: Record<Language, Dictionary> = {
     stepBackToArea: 'Back to Select Area',
     stepNextToFrame: 'Continue to Select Frame',
     stepBackToMap: 'Back to Map Settings',
+    fullscreenEnter: 'Full Screen',
+    fullscreenExit: 'Exit',
   },
 };
