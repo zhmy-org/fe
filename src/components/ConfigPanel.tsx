@@ -12,36 +12,35 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
-  Currency,
   FabricationSettings,
   Language,
   MapLayers,
+  RouteDraftState,
 } from '../types/map';
-import { Dictionary, formatPrice } from '../i18n/translations';
+import { Dictionary } from '../i18n/translations';
 import {
   FILAMENT_ACCENT_COLORS,
-  FRAME_SIZES,
   NATURAL_COLOR_PRESET,
+  ROUTE_COLORS,
   WATER_COLORS,
-  WOOD_FINISHES,
-  X2D_TILE_MM,
-  resolveFrameSize,
 } from '../data/catalog';
 
 interface ConfigPanelProps {
   lang: Language;
-  currency: Currency;
   t: Dictionary;
   settings: FabricationSettings;
+  routeDraft: RouteDraftState | null;
+  onRouteDraftChange: (next: RouteDraftState | null) => void;
   onChange: (patch: Partial<FabricationSettings>) => void;
   onToggleLayer: (key: keyof MapLayers) => void;
 }
 
 export function ConfigPanel({
   lang,
-  currency,
   t,
   settings,
+  routeDraft,
+  onRouteDraftChange,
   onChange,
   onToggleLayer,
 }: ConfigPanelProps) {
@@ -52,7 +51,7 @@ export function ConfigPanel({
       <div className="panel-header">
         <h3 className="panel-title">
           <Sliders size={18} />
-          <span>{t.step3Title}</span>
+          <span>{t.tabMap}</span>
         </h3>
       </div>
 
@@ -268,140 +267,78 @@ export function ConfigPanel({
         </div>
       </div>
 
-      {/* Frame Size */}
-      <div className="field-block">
-        <label className="field-label">{t.frameSizeLabel}</label>
-        <div className="size-grid">
-          {FRAME_SIZES.map((rawFs) => {
-            const fs =
-              rawFs.id === 'custom'
-                ? resolveFrameSize(
-                    'custom',
-                    settings.customPlatesX,
-                    settings.customPlatesY
-                  )
-                : rawFs;
-            return (
-              <button
-                key={fs.id}
-                type="button"
-                className={`size-btn ${settings.frameSizeId === fs.id ? 'active' : ''}`}
-                onClick={() => onChange({ frameSizeId: fs.id })}
-              >
-                <strong>{lang === 'sr' ? fs.labelSr : fs.labelEn}</strong>
-                <span className="size-meta">
-                  {fs.innerWidthMm}×{fs.innerHeightMm} mm ·{' '}
-                  {formatPrice(fs.priceRsd, currency)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {settings.frameSizeId === 'custom' && (() => {
-          const cf = resolveFrameSize(
-            'custom',
-            settings.customPlatesX,
-            settings.customPlatesY
-          );
-          const cols = cf.platesX ?? 3;
-          const rows = cf.platesY ?? 2;
-          return (
-            <div className="custom-plates-box">
-              <div className="custom-plates-controls">
-                <label>
-                  <span>{t.customPlatesCols}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={8}
-                    value={cols}
-                    onChange={(e) =>
-                      onChange({
-                        customPlatesX: Math.max(
-                          1,
-                          Math.min(8, Number(e.target.value) || 1)
-                        ),
-                      })
-                    }
+      {/* Active Route 3D Styling (shown only when a route is loaded from Tab 1) */}
+      {routeDraft && routeDraft.fullPoints.length >= 2 && (
+        <div className="field-block">
+          <label className="field-label">{t.routeColorLabel}</label>
+          <label className="cutout-toggle-label">
+            <input
+              type="checkbox"
+              checked={routeDraft.enabled}
+              onChange={(e) =>
+                onRouteDraftChange({ ...routeDraft, enabled: e.target.checked })
+              }
+            />
+            <span>{t.routeShow3dLabel}</span>
+          </label>
+          {routeDraft.enabled && (
+            <>
+              <div className="accent-swatch-row">
+                {ROUTE_COLORS.map((c) => (
+                  <button
+                    key={`route-cfg-${c.id}`}
+                    type="button"
+                    className={`accent-swatch-btn ${
+                      routeDraft.color.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                    title={lang === 'sr' ? c.nameSr : c.nameEn}
+                    onClick={() => onRouteDraftChange({ ...routeDraft, color: c.hex })}
                   />
-                </label>
-                <span className="custom-plates-x">×</span>
-                <label>
-                  <span>{t.customPlatesRows}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={8}
-                    value={rows}
-                    onChange={(e) =>
-                      onChange({
-                        customPlatesY: Math.max(
-                          1,
-                          Math.min(8, Number(e.target.value) || 1)
-                        ),
-                      })
-                    }
-                  />
-                </label>
+                ))}
               </div>
-              <p className="custom-plates-summary">
-                {cols * rows}× X2D ({X2D_TILE_MM} mm) · {t.customPlatesInsert}:{' '}
-                {cf.innerWidthMm / 10}×{cf.innerHeightMm / 10} cm ·{' '}
-                {t.customPlatesOuter}: {cf.outerWidthMm / 10}×
-                {cf.outerHeightMm / 10} cm ·{' '}
-                <strong>{formatPrice(cf.priceRsd, currency)}</strong>
-              </p>
-            </div>
-          );
-        })()}
-      </div>
-
-      {/* Wood Species */}
-      <div className="field-block">
-        <label className="field-label">{t.woodFinishLabel}</label>
-        <div className="swatch-row">
-          {WOOD_FINISHES.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              className={`swatch-btn ${settings.woodFinishId === w.id ? 'active' : ''}`}
-              onClick={() => onChange({ woodFinishId: w.id })}
-            >
-              <span
-                className="swatch-dot"
-                style={{
-                  background: `linear-gradient(135deg, ${w.hex}, ${w.grainHex})`,
-                }}
-              />
-              <span className="swatch-name">
-                {lang === 'sr' ? w.nameSr : w.nameEn}
-              </span>
-            </button>
-          ))}
+              <div className="slider-row">
+                <div className="slider-head">
+                  <label>{t.routeWidthLabel}</label>
+                  <span>{routeDraft.widthMm.toFixed(1)} mm</span>
+                </div>
+                <input
+                  type="range"
+                  min={1.2}
+                  max={5.0}
+                  step={0.2}
+                  value={routeDraft.widthMm}
+                  onChange={(e) =>
+                    onRouteDraftChange({
+                      ...routeDraft,
+                      widthMm: parseFloat(e.target.value),
+                    })
+                  }
+                />
+              </div>
+              <div className="slider-row">
+                <div className="slider-head">
+                  <label>{t.routeHeightLabel}</label>
+                  <span>{routeDraft.heightMm.toFixed(1)} mm</span>
+                </div>
+                <input
+                  type="range"
+                  min={1.8}
+                  max={5.0}
+                  step={0.2}
+                  value={routeDraft.heightMm}
+                  onChange={(e) =>
+                    onRouteDraftChange({
+                      ...routeDraft,
+                      heightMm: parseFloat(e.target.value),
+                    })
+                  }
+                />
+              </div>
+            </>
+          )}
         </div>
-      </div>
-
-      {/* Custom Frame Engraving */}
-      <div className="field-block">
-        <label className="field-label">{t.engravingLabel}</label>
-        <div className="engraving-inputs">
-          <input
-            type="text"
-            maxLength={32}
-            value={settings.plaqueTitle}
-            onChange={(e) => onChange({ plaqueTitle: e.target.value })}
-            placeholder={t.plaqueTitlePlaceholder}
-          />
-          <input
-            type="text"
-            maxLength={48}
-            value={settings.plaqueSubtitle}
-            onChange={(e) => onChange({ plaqueSubtitle: e.target.value })}
-            placeholder={t.plaqueSubtitlePlaceholder}
-          />
-        </div>
-      </div>
+      )}
 
       {/* Optional Relief Parameters (collapsed by default; clamped to backend Zod bounds) */}
       <div className="maker-accordion">

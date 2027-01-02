@@ -3,18 +3,28 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   Anchor,
+  Bike,
+  Car,
   Crosshair,
   Flag,
+  Footprints,
   Heart,
   Home,
   Loader2,
   MapPin,
+  Maximize2,
+  Navigation,
+  Route as RouteIcon,
   Search,
   Sparkles,
   Star,
+  Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
+  Currency,
+  FabricationSettings,
   FrameSize,
   GeoBounds,
   Language,
@@ -22,19 +32,29 @@ import {
   MapMode,
   MapPreset,
   MarkerIconId,
+  RouteDraftState,
 } from '../types/map';
-import { Dictionary } from '../i18n/translations';
-import { MAP_PRESETS } from '../data/catalog';
+import { Dictionary, formatPrice } from '../i18n/translations';
+import { FRAME_SIZES, MAP_PRESETS, ROUTE_COLORS, resolveFrameSize } from '../data/catalog';
 import {
   computeBoundsDimensionsKm,
   formatCoordinates,
   GeocodeResult,
   searchPlace,
 } from '../services/geocoder';
+import { fetchRouteApi } from '../services/api';
+import {
+  computePolylineDistanceKm,
+  parseGpxPoints,
+  sliceRouteByPercent,
+} from '../services/gpxParser';
 
 const MAX_CITY_SPAN_KM = 4.0;
 const TERRAIN_MIN_ZOOM = 2;
 const MAX_MARKERS = 5;
+
+type AreaSubMode = 'area' | 'address' | 'pins' | 'route';
+type TravelProfile = 'walking' | 'cycling' | 'driving';
 
 const MARKER_ICONS: Array<{ id: MarkerIconId; label: string; symbol: string }> = [
   { id: 'pin', label: 'Pin', symbol: '📍' },
@@ -79,48 +99,79 @@ function computeCityMinZoom(map: L.Map, box: HTMLDivElement): number {
 
 interface MapSelectorProps {
   lang: Language;
+  currency: Currency;
   t: Dictionary;
+  isVisible: boolean;
   mode: MapMode;
   enforceCityLimit: boolean;
   frame: FrameSize;
+  frameSizeId: string;
+  customPlatesX?: number;
+  customPlatesY?: number;
   isGenerating: boolean;
   markers: MapMarker[];
+  routeDraft: RouteDraftState | null;
+  onRouteDraftChange: (next: RouteDraftState | null) => void;
+  onSettingsChange: (patch: Partial<FabricationSettings>) => void;
   onMarkersChange: (markers: MapMarker[]) => void;
   onBoundsChange: (bounds: GeoBounds) => void;
   onSelectPreset: (preset: MapPreset) => void;
   onPlacePicked: (title: string, subtitle: string) => void;
-  onGenerate: () => void;
+  onGenerateAndView: () => void;
 }
 
 export function MapSelector({
   lang,
+  currency,
   t,
+  isVisible,
   mode,
   enforceCityLimit,
   frame,
+  frameSizeId,
+  customPlatesX,
+  customPlatesY,
   isGenerating,
   markers,
+  routeDraft,
+  onRouteDraftChange,
+  onSettingsChange,
   onMarkersChange,
   onBoundsChange,
   onSelectPreset,
   onPlacePicked,
-  onGenerate,
+  onGenerateAndView,
 }: MapSelectorProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const gpxInputRef = useRef<HTMLInputElement | null>(null);
   const enforceLimitRef = useRef<boolean>(enforceCityLimit);
   enforceLimitRef.current = enforceCityLimit;
 
+  const [subMode, setSubMode] = useState<AreaSubMode>('area');
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<GeocodeResult[]>([]);
+  const [autoPinOnAddress, setAutoPinOnAddress] = useState(true);
   const [currentBounds, setCurrentBounds] = useState<GeoBounds | null>(null);
   const [activePresetId, setActivePresetId] = useState<string>('beograd');
   const [selectedIcon, setSelectedIcon] = useState<MarkerIconId>('pin');
   const [selectedColor, setSelectedColor] = useState<string>(MARKER_COLORS[0]);
   const [placingMarker, setPlacingMarker] = useState(false);
+
+  // Route controls state
+  const [routeFromQuery, setRouteFromQuery] = useState('');
+  const [routeToQuery, setRouteToQuery] = useState('');
+  const [routeFromPoint, setRouteFromPoint] = useState<GeocodeResult | null>(null);
+  const [routeToPoint, setRouteToPoint] = useState<GeocodeResult | null>(null);
+  const [routeFromResults, setRouteFromResults] = useState<GeocodeResult[]>([]);
+  const [routeToResults, setRouteToResults] = useState<GeocodeResult[]>([]);
+  const [routeProfile, setRouteProfile] = useState<TravelProfile>('walking');
+  const [routingBusy, setRoutingBusy] = useState(false);
+  const [routeError, setRouteError] = useState<string | null>(null);
 
   const placingRef = useRef(placingMarker);
   const iconRef = useRef(selectedIcon);
@@ -200,6 +251,7 @@ export function MapSelector({
     }).addTo(map);
 
     mapRef.current = map;
+    routeLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
     map.on('moveend zoomend resize', computeSelectionBounds);
     map.on('click', (ev: L.LeafletMouseEvent) => {
@@ -231,8 +283,19 @@ export function MapSelector({
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
+      routeLayerRef.current = null;
     };
   }, [computeSelectionBounds]);
+
+  // Invalidate Leaflet container size whenever Tab 1 becomes visible again
+  useEffect(() => {
+    if (!isVisible) return;
+    const timer = window.setTimeout(() => {
+      mapRef.current?.invalidateSize();
+      computeSelectionBounds();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isVisible, computeSelectionBounds]);
 
   // Sync draggable POI markers onto the 2D Leaflet map
   useEffect(() => {
@@ -269,6 +332,55 @@ export function MapSelector({
       lm.addTo(group);
     });
   }, [markers]);
+
+  // Sync route + trimmed active segment polyline onto Leaflet map
+  useEffect(() => {
+    const group = routeLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!routeDraft || routeDraft.fullPoints.length < 2) return;
+
+    const fullLatLngs: L.LatLngExpression[] = routeDraft.fullPoints.map((p) => [p.lat, p.lng]);
+    L.polyline(fullLatLngs, {
+      color: routeDraft.color,
+      weight: 3,
+      opacity: 0.35,
+      dashArray: '7 7',
+    }).addTo(group);
+
+    const activePts = sliceRouteByPercent(
+      routeDraft.fullPoints,
+      routeDraft.trimStartPct,
+      routeDraft.trimEndPct
+    );
+    if (activePts.length >= 2) {
+      L.polyline(
+        activePts.map((p) => [p.lat, p.lng] as L.LatLngExpression),
+        {
+          color: routeDraft.color,
+          weight: 5,
+          opacity: 0.92,
+        }
+      ).addTo(group);
+
+      const start = activePts[0];
+      const end = activePts[activePts.length - 1];
+      L.circleMarker([start.lat, start.lng], {
+        radius: 6,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#16a34a',
+        fillOpacity: 1,
+      }).addTo(group);
+      L.circleMarker([end.lat, end.lng], {
+        radius: 6,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#dc2626',
+        fillOpacity: 1,
+      }).addTo(group);
+    }
+  }, [routeDraft]);
 
   const handlePlaceAtCenter = () => {
     const map = mapRef.current;
@@ -307,7 +419,7 @@ export function MapSelector({
       const found = await searchPlace(query);
       setResults(found);
       if (found.length === 1) {
-        pickResult(found[0]);
+        pickResult(found[0], subMode === 'address');
       }
     } catch {
       setResults([]);
@@ -316,20 +428,35 @@ export function MapSelector({
     }
   };
 
-  const pickResult = (res: GeocodeResult) => {
+  const pickResult = (res: GeocodeResult, isExactAddress = false) => {
     const map = mapRef.current;
     if (map) {
       const box = frameBoxRef.current;
-      const targetZoom = enforceLimitRef.current
-        ? box
-          ? Math.max(15, computeCityMinZoom(map, box))
-          : 15
-        : mode === 'city'
-          ? 14
-          : 12;
+      const targetZoom = isExactAddress
+        ? 16
+        : enforceLimitRef.current
+          ? box
+            ? Math.max(15, computeCityMinZoom(map, box))
+            : 15
+          : mode === 'city'
+            ? 14
+            : 12;
       map.setView([res.lat, res.lng], targetZoom, {
         animate: true,
       });
+    }
+    if (isExactAddress && autoPinOnAddress && markersRef.current.length < MAX_MARKERS) {
+      const pin: MapMarker = {
+        id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        icon: selectedIcon,
+        lat: Number(res.lat.toFixed(6)),
+        lng: Number(res.lng.toFixed(6)),
+        color: selectedColor,
+        sizeMm: 14,
+        heightMm: 4.5,
+        label: res.shortName,
+      };
+      onMarkersChangeRef.current([...markersRef.current, pin]);
     }
     onPlacePicked(
       res.shortName.toUpperCase(),
@@ -348,11 +475,140 @@ export function MapSelector({
     }
   };
 
+  const fitMapToPoints = (pts: Array<{ lat: number; lng: number }>) => {
+    const map = mapRef.current;
+    if (!map || pts.length < 2) return;
+    const latLngs = pts.map((p) => L.latLng(p.lat, p.lng));
+    const bounds = L.latLngBounds(latLngs);
+    map.fitBounds(bounds, { padding: [70, 70], maxZoom: 17, animate: true });
+  };
+
+  const handleSearchRouteEnd = async (which: 'from' | 'to') => {
+    const q = (which === 'from' ? routeFromQuery : routeToQuery).trim();
+    if (!q) return;
+    setRouteError(null);
+    try {
+      const found = await searchPlace(q);
+      if (which === 'from') {
+        setRouteFromResults(found);
+        if (found.length === 1) {
+          setRouteFromPoint(found[0]);
+          setRouteFromQuery(found[0].shortName);
+          setRouteFromResults([]);
+        }
+      } else {
+        setRouteToResults(found);
+        if (found.length === 1) {
+          setRouteToPoint(found[0]);
+          setRouteToQuery(found[0].shortName);
+          setRouteToResults([]);
+        }
+      }
+    } catch {
+      setRouteError(t.routeErrorGeneric);
+    }
+  };
+
+  const handleFindRoute = async () => {
+    setRouteError(null);
+    setRoutingBusy(true);
+    try {
+      let from = routeFromPoint;
+      let to = routeToPoint;
+      if (!from && routeFromQuery.trim()) {
+        const found = await searchPlace(routeFromQuery);
+        if (found[0]) {
+          from = found[0];
+          setRouteFromPoint(found[0]);
+          setRouteFromQuery(found[0].shortName);
+        }
+      }
+      if (!to && routeToQuery.trim()) {
+        const found = await searchPlace(routeToQuery);
+        if (found[0]) {
+          to = found[0];
+          setRouteToPoint(found[0]);
+          setRouteToQuery(found[0].shortName);
+        }
+      }
+      if (!from || !to) {
+        setRouteError(t.routeErrorGeneric);
+        return;
+      }
+
+      const res = await fetchRouteApi(
+        { lat: from.lat, lng: from.lng },
+        { lat: to.lat, lng: to.lng },
+        routeProfile
+      );
+      const draft: RouteDraftState = {
+        fullPoints: res.points,
+        trimStartPct: 0,
+        trimEndPct: 100,
+        color: routeDraft?.color ?? ROUTE_COLORS[0].hex,
+        widthMm: routeDraft?.widthMm ?? 2.4,
+        heightMm: routeDraft?.heightMm ?? 2.3,
+        enabled: true,
+        label: `${from.shortName} → ${to.shortName}`,
+        distanceKm: res.distanceKm,
+      };
+      onRouteDraftChange(draft);
+      fitMapToPoints(res.points);
+      onPlacePicked(
+        `${from.shortName.split(',')[0]} — ${to.shortName.split(',')[0]}`.toUpperCase().slice(0, 32),
+        `${res.distanceKm.toFixed(1)} km · ${formatCoordinates(
+          (from.lat + to.lat) / 2,
+          (from.lng + to.lng) / 2
+        )}`
+      );
+    } catch {
+      setRouteError(t.routeErrorGeneric);
+    } finally {
+      setRoutingBusy(false);
+    }
+  };
+
+  const handleGpxUpload = async (ev: React.ChangeEvent<HTMLInputElement>) => {
+    const file = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!file) return;
+    setRouteError(null);
+    try {
+      const text = await file.text();
+      const parsed = parseGpxPoints(text);
+      const totalKm = computePolylineDistanceKm(parsed.points);
+      const draft: RouteDraftState = {
+        fullPoints: parsed.points,
+        trimStartPct: 0,
+        trimEndPct: 100,
+        color: routeDraft?.color ?? ROUTE_COLORS[0].hex,
+        widthMm: routeDraft?.widthMm ?? 2.4,
+        heightMm: routeDraft?.heightMm ?? 2.3,
+        enabled: true,
+        label: parsed.name ?? file.name.replace(/\.gpx$/i, ''),
+        distanceKm: totalKm,
+      };
+      onRouteDraftChange(draft);
+      fitMapToPoints(parsed.points);
+      const mid = parsed.points[Math.floor(parsed.points.length / 2)];
+      onPlacePicked(
+        (draft.label ?? 'GPX ROUTE').toUpperCase().slice(0, 32),
+        `${totalKm.toFixed(1)} km · ${formatCoordinates(mid.lat, mid.lng)}`
+      );
+    } catch {
+      setRouteError(t.routeErrorGeneric);
+    }
+  };
+
   const dims = currentBounds ? computeBoundsDimensionsKm(currentBounds) : null;
   const cityTooWide =
     enforceCityLimit && dims && Math.max(dims.widthKm, dims.heightKm) > 4.2;
 
-  // Compute responsive viewfinder dimensions inside map box
+  const activeRoutePts = routeDraft
+    ? sliceRouteByPercent(routeDraft.fullPoints, routeDraft.trimStartPct, routeDraft.trimEndPct)
+    : [];
+  const activeRouteKm = activeRoutePts.length >= 2 ? computePolylineDistanceKm(activeRoutePts) : 0;
+
   const boxStyle: React.CSSProperties =
     aspectRatio >= 1
       ? {
@@ -372,7 +628,7 @@ export function MapSelector({
         <div>
           <h3 className="panel-title">
             <MapPin size={18} />
-            <span>{t.step1Title}</span>
+            <span>{t.tabArea}</span>
           </h3>
         </div>
         {dims && (
@@ -387,55 +643,462 @@ export function MapSelector({
         )}
       </div>
 
-      {/* Place Search */}
-      <div className="map-search-wrap">
-        <form onSubmit={handleSearch} className="map-search-form">
-          <Search size={16} className="search-icon" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            aria-label={t.searchPlaceholder}
-          />
-          <button type="submit" disabled={searching}>
-            {searching ? t.searching : t.searchButton}
-          </button>
-        </form>
-
-        {results.length > 0 && (
-          <ul className="search-results">
-            {results.map((r, i) => (
-              <li key={`${r.lat}-${r.lng}-${i}`}>
-                <button type="button" onClick={() => pickResult(r)}>
-                  <strong>{r.shortName}</strong>
-                  <span>{r.displayName}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      {/* 4 Sub-mode Pills: Area / Exact Address / Pins / Route */}
+      <div className="area-mode-pills" role="tablist">
+        <button
+          type="button"
+          className={`area-mode-pill ${subMode === 'area' ? 'active' : ''}`}
+          onClick={() => setSubMode('area')}
+        >
+          <Search size={14} />
+          <span>{t.areaModeArea}</span>
+        </button>
+        <button
+          type="button"
+          className={`area-mode-pill ${subMode === 'address' ? 'active' : ''}`}
+          onClick={() => setSubMode('address')}
+        >
+          <Home size={14} />
+          <span>{t.areaModeAddress}</span>
+        </button>
+        <button
+          type="button"
+          className={`area-mode-pill ${subMode === 'pins' ? 'active' : ''}`}
+          onClick={() => setSubMode('pins')}
+        >
+          <MapPin size={14} />
+          <span>
+            {t.areaModePins}
+            {markers.length > 0 ? ` (${markers.length})` : ''}
+          </span>
+        </button>
+        <button
+          type="button"
+          className={`area-mode-pill ${subMode === 'route' ? 'active' : ''}`}
+          onClick={() => setSubMode('route')}
+        >
+          <RouteIcon size={14} />
+          <span>{t.areaModeRoute}</span>
+        </button>
       </div>
 
-      {/* Curated Presets */}
-      <div className="preset-bar">
-        <span className="preset-label">{t.presetsLabel}</span>
-        <div className="preset-chips">
-          {MAP_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
-              onClick={() => handlePresetClick(preset)}
-            >
-              <span>{lang === 'sr' ? preset.nameSr : preset.nameEn}</span>
-              <small>{preset.mode === 'city' ? '🏙' : '⛰'}</small>
-            </button>
-          ))}
+      {/* Sub-mode Controls Panel */}
+      {(subMode === 'area' || subMode === 'address') && (
+        <div className="area-subpanel">
+          <div className="map-search-wrap">
+            <form onSubmit={handleSearch} className="map-search-form">
+              <Search size={16} className="search-icon" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={
+                  subMode === 'address' ? t.addressSearchPlaceholder : t.searchPlaceholder
+                }
+                aria-label={t.searchPlaceholder}
+              />
+              <button type="submit" disabled={searching}>
+                {searching ? t.searching : t.searchButton}
+              </button>
+            </form>
+
+            {results.length > 0 && (
+              <ul className="search-results">
+                {results.map((r, i) => (
+                  <li key={`${r.lat}-${r.lng}-${i}`}>
+                    <button type="button" onClick={() => pickResult(r, subMode === 'address')}>
+                      <strong>{r.shortName}</strong>
+                      <span>{r.displayName}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {subMode === 'address' ? (
+            <div className="address-options-row">
+              <label className="cutout-toggle-label">
+                <input
+                  type="checkbox"
+                  checked={autoPinOnAddress}
+                  onChange={(e) => setAutoPinOnAddress(e.target.checked)}
+                />
+                <span>{t.addressPinAutoBtn}</span>
+              </label>
+              <span className="cutout-hint">{t.addressHint}</span>
+            </div>
+          ) : (
+            <>
+              <div className="preset-bar">
+                <span className="preset-label">{t.presetsLabel}</span>
+                <div className="preset-chips">
+                  {MAP_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
+                      onClick={() => handlePresetClick(preset)}
+                    >
+                      <span>{lang === 'sr' ? preset.nameSr : preset.nameEn}</span>
+                      <small>{preset.mode === 'city' ? '🏙' : '⛰'}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="preset-bar">
+                <span className="preset-label">{t.frameSizeLabel}:</span>
+                <div className="preset-chips">
+                  {FRAME_SIZES.map((rawFs) => {
+                    const fs =
+                      rawFs.id === 'custom'
+                        ? resolveFrameSize('custom', customPlatesX, customPlatesY)
+                        : rawFs;
+                    return (
+                      <button
+                        key={fs.id}
+                        type="button"
+                        className={`preset-chip ${frameSizeId === fs.id ? 'active' : ''}`}
+                        onClick={() => onSettingsChange({ frameSizeId: fs.id })}
+                        title={formatPrice(fs.priceRsd, currency)}
+                      >
+                        <span>
+                          {fs.innerWidthMm}×{fs.innerHeightMm} mm
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </div>
-      </div>
+      )}
 
-      {/* Leaflet Map with Aspect-Locked Wooden Frame Viewfinder */}
+      {subMode === 'pins' && (
+        <div className="marker-toolbar">
+          <div className="marker-toolbar-row">
+            <span className="preset-label">
+              {t.markersLabel} ({markers.length}/{MAX_MARKERS})
+            </span>
+            <div className="marker-icon-pills">
+              {MARKER_ICONS.map((ic) => (
+                <button
+                  key={ic.id}
+                  type="button"
+                  className={`marker-pill ${selectedIcon === ic.id ? 'active' : ''}`}
+                  onClick={() => setSelectedIcon(ic.id)}
+                  title={ic.label}
+                >
+                  <MarkerIconGlyph id={ic.id} size={13} />
+                  <span>{ic.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="marker-toolbar-row">
+            <div className="marker-color-dots">
+              {MARKER_COLORS.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  className={`marker-color-dot ${selectedColor === hex ? 'active' : ''}`}
+                  style={{ backgroundColor: hex }}
+                  onClick={() => setSelectedColor(hex)}
+                  aria-label={hex}
+                />
+              ))}
+            </div>
+            <div className="marker-actions">
+              <button
+                type="button"
+                className={`tool-chip ${placingMarker ? 'active' : ''}`}
+                disabled={markers.length >= MAX_MARKERS}
+                onClick={() => setPlacingMarker((v) => !v)}
+              >
+                <MapPin size={13} />
+                <span>{placingMarker ? t.markerClickMapHint : t.markerPlaceBtn}</span>
+              </button>
+              <button
+                type="button"
+                className="tool-chip"
+                disabled={markers.length >= MAX_MARKERS}
+                onClick={handlePlaceAtCenter}
+              >
+                <Crosshair size={13} />
+                <span>{t.markerCenterBtn}</span>
+              </button>
+            </div>
+          </div>
+          {markers.length > 0 && (
+            <div className="marker-placed-list">
+              {markers.map((m) => (
+                <span key={m.id} className="marker-placed-chip">
+                  <span
+                    className="marker-placed-swatch"
+                    style={{ backgroundColor: m.color }}
+                  />
+                  <MarkerIconGlyph id={m.icon} size={12} />
+                  <span>
+                    {m.label ?? `${m.lat.toFixed(4)}, ${m.lng.toFixed(4)}`}
+                  </span>
+                  <button
+                    type="button"
+                    className="marker-remove-btn"
+                    onClick={() => handleRemoveMarker(m.id)}
+                    title={t.drawerRemove}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {subMode === 'route' && (
+        <div className="route-panel">
+          <p className="cutout-hint">{t.routeHint}</p>
+          <div className="route-inputs-grid">
+            <div className="route-field">
+              <input
+                type="text"
+                value={routeFromQuery}
+                onChange={(e) => {
+                  setRouteFromQuery(e.target.value);
+                  setRouteFromPoint(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleSearchRouteEnd('from');
+                  }
+                }}
+                placeholder={t.routeFromPlaceholder}
+              />
+              {routeFromResults.length > 0 && (
+                <ul className="search-results">
+                  {routeFromResults.map((r, i) => (
+                    <li key={`rf-${i}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRouteFromPoint(r);
+                          setRouteFromQuery(r.shortName);
+                          setRouteFromResults([]);
+                        }}
+                      >
+                        <strong>{r.shortName}</strong>
+                        <span>{r.displayName}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="route-field">
+              <input
+                type="text"
+                value={routeToQuery}
+                onChange={(e) => {
+                  setRouteToQuery(e.target.value);
+                  setRouteToPoint(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleSearchRouteEnd('to');
+                  }
+                }}
+                placeholder={t.routeToPlaceholder}
+              />
+              {routeToResults.length > 0 && (
+                <ul className="search-results">
+                  {routeToResults.map((r, i) => (
+                    <li key={`rt-${i}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRouteToPoint(r);
+                          setRouteToQuery(r.shortName);
+                          setRouteToResults([]);
+                        }}
+                      >
+                        <strong>{r.shortName}</strong>
+                        <span>{r.displayName}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div className="route-actions-row">
+            <div className="route-profile-group">
+              <button
+                type="button"
+                className={`tool-chip ${routeProfile === 'walking' ? 'active' : ''}`}
+                onClick={() => setRouteProfile('walking')}
+              >
+                <Footprints size={13} />
+                <span>{t.routeWalk}</span>
+              </button>
+              <button
+                type="button"
+                className={`tool-chip ${routeProfile === 'cycling' ? 'active' : ''}`}
+                onClick={() => setRouteProfile('cycling')}
+              >
+                <Bike size={13} />
+                <span>{t.routeBike}</span>
+              </button>
+              <button
+                type="button"
+                className={`tool-chip ${routeProfile === 'driving' ? 'active' : ''}`}
+                onClick={() => setRouteProfile('driving')}
+              >
+                <Car size={13} />
+                <span>{t.routeDrive}</span>
+              </button>
+            </div>
+
+            <div className="route-cta-group">
+              <button
+                type="button"
+                className="tool-chip active"
+                disabled={routingBusy}
+                onClick={() => void handleFindRoute()}
+              >
+                {routingBusy ? <Loader2 size={13} className="spin" /> : <Navigation size={13} />}
+                <span>{routingBusy ? t.routeFinding : t.routeFindBtn}</span>
+              </button>
+              <input
+                ref={gpxInputRef}
+                type="file"
+                accept=".gpx,application/gpx+xml,text/xml"
+                style={{ display: 'none' }}
+                onChange={(e) => void handleGpxUpload(e)}
+              />
+              <button
+                type="button"
+                className="tool-chip"
+                onClick={() => gpxInputRef.current?.click()}
+              >
+                <Upload size={13} />
+                <span>{t.routeUploadGpxBtn}</span>
+              </button>
+            </div>
+          </div>
+
+          {routeError && <p className="map-hint-warning">{routeError}</p>}
+
+          {routeDraft && routeDraft.fullPoints.length >= 2 && (
+            <div className="route-trim-box">
+              <div className="route-trim-header">
+                <strong>
+                  {routeDraft.label || t.areaModeRoute} · {activeRouteKm.toFixed(2)} /{' '}
+                  {routeDraft.distanceKm.toFixed(2)} km
+                </strong>
+                <div className="route-cta-group">
+                  <button
+                    type="button"
+                    className="tool-chip"
+                    onClick={() => fitMapToPoints(activeRoutePts)}
+                  >
+                    <Maximize2 size={13} />
+                    <span>{t.routeFitFrameBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="tool-chip"
+                    onClick={() => onRouteDraftChange(null)}
+                  >
+                    <Trash2 size={13} />
+                    <span>{t.routeClearBtn}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="route-trim-sliders">
+                <div className="slider-row">
+                  <div className="slider-head">
+                    <label>{t.routeTrimStartLabel}</label>
+                    <span>{routeDraft.trimStartPct}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={95}
+                    step={1}
+                    value={routeDraft.trimStartPct}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      onRouteDraftChange({
+                        ...routeDraft,
+                        trimStartPct: val,
+                        trimEndPct: Math.max(routeDraft.trimEndPct, val + 5),
+                      });
+                    }}
+                  />
+                </div>
+                <div className="slider-row">
+                  <div className="slider-head">
+                    <label>{t.routeTrimEndLabel}</label>
+                    <span>{routeDraft.trimEndPct}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={5}
+                    max={100}
+                    step={1}
+                    value={routeDraft.trimEndPct}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      onRouteDraftChange({
+                        ...routeDraft,
+                        trimEndPct: val,
+                        trimStartPct: Math.min(routeDraft.trimStartPct, val - 5),
+                      });
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="route-style-row">
+                <div className="accent-swatch-row">
+                  {ROUTE_COLORS.map((c) => (
+                    <button
+                      key={`rt-c-${c.id}`}
+                      type="button"
+                      className={`accent-swatch-btn ${
+                        routeDraft.color.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''
+                      }`}
+                      style={{ backgroundColor: c.hex }}
+                      title={lang === 'sr' ? c.nameSr : c.nameEn}
+                      onClick={() => onRouteDraftChange({ ...routeDraft, color: c.hex })}
+                    />
+                  ))}
+                </div>
+                <label className="cutout-toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={routeDraft.enabled}
+                    onChange={(e) =>
+                      onRouteDraftChange({ ...routeDraft, enabled: e.target.checked })
+                    }
+                  />
+                  <span>{t.routeShow3dLabel}</span>
+                </label>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Spacious Leaflet Map with Aspect-Locked Frame Viewfinder */}
       <div className={`leaflet-stage ${placingMarker ? 'placing-marker' : ''}`}>
         <div ref={mapContainerRef} className="leaflet-canvas" />
         <div className="selection-overlay" aria-hidden="true">
@@ -451,87 +1114,6 @@ export function MapSelector({
         </div>
       </div>
 
-      {/* Custom POI Icon Markers (SIG-007) */}
-      <div className="marker-toolbar">
-        <div className="marker-toolbar-row">
-          <span className="preset-label">
-            {t.markersLabel} ({markers.length}/{MAX_MARKERS})
-          </span>
-          <div className="marker-icon-pills">
-            {MARKER_ICONS.map((ic) => (
-              <button
-                key={ic.id}
-                type="button"
-                className={`marker-pill ${selectedIcon === ic.id ? 'active' : ''}`}
-                onClick={() => setSelectedIcon(ic.id)}
-                title={ic.label}
-              >
-                <MarkerIconGlyph id={ic.id} size={13} />
-                <span>{ic.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="marker-toolbar-row">
-          <div className="marker-color-dots">
-            {MARKER_COLORS.map((hex) => (
-              <button
-                key={hex}
-                type="button"
-                className={`marker-color-dot ${selectedColor === hex ? 'active' : ''}`}
-                style={{ backgroundColor: hex }}
-                onClick={() => setSelectedColor(hex)}
-                aria-label={hex}
-              />
-            ))}
-          </div>
-          <div className="marker-actions">
-            <button
-              type="button"
-              className={`tool-chip ${placingMarker ? 'active' : ''}`}
-              disabled={markers.length >= MAX_MARKERS}
-              onClick={() => setPlacingMarker((v) => !v)}
-            >
-              <MapPin size={13} />
-              <span>{placingMarker ? t.markerClickMapHint : t.markerPlaceBtn}</span>
-            </button>
-            <button
-              type="button"
-              className="tool-chip"
-              disabled={markers.length >= MAX_MARKERS}
-              onClick={handlePlaceAtCenter}
-            >
-              <Crosshair size={13} />
-              <span>{t.markerCenterBtn}</span>
-            </button>
-          </div>
-        </div>
-        {markers.length > 0 && (
-          <div className="marker-placed-list">
-            {markers.map((m) => (
-              <span key={m.id} className="marker-placed-chip">
-                <span
-                  className="marker-placed-swatch"
-                  style={{ backgroundColor: m.color }}
-                />
-                <MarkerIconGlyph id={m.icon} size={12} />
-                <span>
-                  {m.lat.toFixed(4)}, {m.lng.toFixed(4)}
-                </span>
-                <button
-                  type="button"
-                  className="marker-remove-btn"
-                  onClick={() => handleRemoveMarker(m.id)}
-                  title={t.drawerRemove}
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
       {cityTooWide && <p className="map-hint-warning">{t.cityTooLargeHint}</p>}
 
       <div className="map-footer-actions">
@@ -543,7 +1125,7 @@ export function MapSelector({
         <button
           type="button"
           className="btn-generate"
-          onClick={onGenerate}
+          onClick={onGenerateAndView}
           disabled={isGenerating}
         >
           {isGenerating ? (
@@ -554,7 +1136,7 @@ export function MapSelector({
           ) : (
             <>
               <Sparkles size={17} />
-              <span>{t.generateBtn}</span>
+              <span>{t.stepGenerateAndView} →</span>
             </>
           )}
         </button>
