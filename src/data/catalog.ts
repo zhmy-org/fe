@@ -1,6 +1,7 @@
 import {
   FrameSize,
   FrameStyleOption,
+  GeoBounds,
   MapPreset,
   MarkerSocketSpec,
   ReliefMaterial,
@@ -165,6 +166,16 @@ export function getMarkerSocketSpec(frame: FrameSize): MarkerSocketSpec {
     holeDiameterMm: 3.35,
     pegLengthMm: 3.5,
   };
+}
+
+export function computeMaxCitySpanKm(frame: {
+  innerWidthMm: number;
+  innerHeightMm: number;
+}): number {
+  const longestMm = Math.max(frame.innerWidthMm, frame.innerHeightMm);
+  // ~5.0 km per 190 mm X2D plate (~26 m/mm on a 0.4 mm nozzle), clamped to [2.8, 20.0] km
+  const raw = (longestMm / 190) * 5.0;
+  return Math.round(Math.min(20.0, Math.max(2.8, raw)) * 10) / 10;
 }
 
 export interface FilamentAccentColor {
@@ -476,3 +487,127 @@ export const WORKSHOP_CATEGORIES: WorkshopCategory[] = [
     accent: '#8a623c',
   },
 ];
+
+export type ShowcaseCityId =
+  | 'tokyo'
+  | 'new-york'
+  | 'paris'
+  | 'rio'
+  | 'sydney'
+  | 'cairo';
+
+export interface FrameShowcaseCity {
+  frameSizeId: string;
+  cityId: ShowcaseCityId;
+  nameSr: string;
+  nameEn: string;
+  continentSr: string;
+  continentEn: string;
+  plaqueTitle: string;
+  plaqueSubtitle: string;
+  lat: number;
+  lng: number;
+}
+
+export const FRAME_SHOWCASE_CITIES: Record<string, FrameShowcaseCity> = {
+  '14x14': {
+    frameSizeId: '14x14',
+    cityId: 'tokyo',
+    nameSr: 'Tokio',
+    nameEn: 'Tokyo',
+    continentSr: 'Azija',
+    continentEn: 'Asia',
+    plaqueTitle: 'TOKYO — MINATO',
+    plaqueSubtitle: '35.66° N · 139.75° E',
+    lat: 35.6586,
+    lng: 139.7454,
+  },
+  '24x14': {
+    frameSizeId: '24x14',
+    cityId: 'new-york',
+    nameSr: 'Njujork',
+    nameEn: 'New York',
+    continentSr: 'Severna Amerika',
+    continentEn: 'North America',
+    plaqueTitle: 'NEW YORK — MANHATTAN',
+    plaqueSubtitle: '40.75° N · 73.99° W',
+    lat: 40.7484,
+    lng: -73.9857,
+  },
+  '25x25': {
+    frameSizeId: '25x25',
+    cityId: 'paris',
+    nameSr: 'Pariz',
+    nameEn: 'Paris',
+    continentSr: 'Evropa',
+    continentEn: 'Europe',
+    plaqueTitle: 'PARIS — TOUR EIFFEL',
+    plaqueSubtitle: '48.86° N · 2.29° E',
+    lat: 48.8584,
+    lng: 2.2945,
+  },
+  '44x25': {
+    frameSizeId: '44x25',
+    cityId: 'rio',
+    nameSr: 'Rio',
+    nameEn: 'Rio de Janeiro',
+    continentSr: 'Južna Amerika',
+    continentEn: 'South America',
+    plaqueTitle: 'RIO DE JANEIRO',
+    plaqueSubtitle: '22.95° S · 43.18° W',
+    lat: -22.9519,
+    lng: -43.176,
+  },
+  '44x44': {
+    frameSizeId: '44x44',
+    cityId: 'sydney',
+    nameSr: 'Sidnej',
+    nameEn: 'Sydney',
+    continentSr: 'Okeanija',
+    continentEn: 'Oceania',
+    plaqueTitle: 'SYDNEY HARBOUR',
+    plaqueSubtitle: '33.86° S · 151.22° E',
+    lat: -33.8568,
+    lng: 151.2153,
+  },
+  custom: {
+    frameSizeId: 'custom',
+    cityId: 'cairo',
+    nameSr: 'Kairo',
+    nameEn: 'Cairo',
+    continentSr: 'Afrika',
+    continentEn: 'Africa',
+    plaqueTitle: 'CAIRO — NILE & GEZIRA',
+    plaqueSubtitle: '30.05° N · 31.22° E',
+    lat: 30.0459,
+    lng: 31.2243,
+  },
+};
+
+export function getShowcaseCityForFrame(frameSizeId: string): FrameShowcaseCity {
+  return FRAME_SHOWCASE_CITIES[frameSizeId] ?? FRAME_SHOWCASE_CITIES['25x25'];
+}
+
+export function buildShowcaseBounds(frame: FrameSize): GeoBounds {
+  const city = getShowcaseCityForFrame(frame.id);
+  const aspect = frame.innerWidthMm / Math.max(1, frame.innerHeightMm);
+  const maxSpanKm = Math.min(
+    2.6,
+    Math.max(1.1, Math.max(frame.innerWidthMm, frame.innerHeightMm) / 140)
+  );
+  const widthKm = aspect >= 1 ? maxSpanKm : maxSpanKm * aspect;
+  const heightKm = aspect >= 1 ? maxSpanKm / aspect : maxSpanKm;
+
+  const kmPerDegLat = 111.32;
+  const kmPerDegLng = Math.max(20, 111.32 * Math.cos((city.lat * Math.PI) / 180));
+
+  const halfLat = heightKm / 2 / kmPerDegLat;
+  const halfLng = widthKm / 2 / kmPerDegLng;
+
+  return {
+    north: city.lat + halfLat,
+    south: city.lat - halfLat,
+    east: city.lng + halfLng,
+    west: city.lng - halfLng,
+  };
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Box, Frame, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Box, Frame, Loader2, MapPin, Sparkles } from 'lucide-react';
 import {
   AdminExportFormat,
   AuthUser,
@@ -21,6 +21,8 @@ import {
   MAP_PRESETS,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
+  buildShowcaseBounds,
+  getShowcaseCityForFrame,
   resolveFrameSize,
 } from './data/catalog';
 import {
@@ -47,12 +49,9 @@ import { AuthModal } from './components/AuthModal';
 import { OrderDrawer } from './components/OrderDrawer';
 import { AdminPortal } from './components/AdminPortal';
 
-const INITIAL_BOUNDS: GeoBounds = {
-  north: 44.828,
-  south: 44.812,
-  east: 20.466,
-  west: 20.442,
-};
+const INITIAL_SHOWCASE_FRAME = resolveFrameSize('25x25');
+const INITIAL_SHOWCASE_CITY = getShowcaseCityForFrame('25x25');
+const INITIAL_BOUNDS: GeoBounds = buildShowcaseBounds(INITIAL_SHOWCASE_FRAME);
 
 const INITIAL_SETTINGS: FabricationSettings = {
   mode: 'city',
@@ -64,8 +63,8 @@ const INITIAL_SETTINGS: FabricationSettings = {
   exaggeration: 1.8,
   smoothing: 1,
   buildingScale: 1.0,
-  plaqueTitle: 'BEOGRAD — KALEMEGDAN',
-  plaqueSubtitle: '44.82° N · 20.45° E',
+  plaqueTitle: INITIAL_SHOWCASE_CITY.plaqueTitle,
+  plaqueSubtitle: INITIAL_SHOWCASE_CITY.plaqueSubtitle,
   showFrame: true,
   wireframe: false,
   layers: {
@@ -97,7 +96,10 @@ const INITIAL_SETTINGS: FabricationSettings = {
 export default function App() {
   const [lang, setLang] = useState<Language>('sr');
   const [currency, setCurrency] = useState<Currency>('RSD');
-  const [activeTab, setActiveTab] = useState<StudioTab>('area');
+  const [activeTab, setActiveTab] = useState<StudioTab>('frame');
+  const activeTabRef = useRef<StudioTab>('frame');
+  activeTabRef.current = activeTab;
+  const hasUserSelectedAreaRef = useRef<boolean>(false);
   const [settings, setSettings] = useState<FabricationSettings>(INITIAL_SETTINGS);
   const [routeDraft, setRouteDraft] = useState<RouteDraftState | null>(null);
 
@@ -193,6 +195,7 @@ export default function App() {
     frameStyle.priceDeltaRsd;
 
   const handleBoundsChange = useCallback((next: GeoBounds) => {
+    if (activeTabRef.current !== 'area') return;
     boundsRef.current = next;
   }, []);
 
@@ -376,6 +379,26 @@ export default function App() {
   }, [authUser, geometrySignature, requestPreview, settings.frameSizeId]);
 
   const updateSettings = (patch: Partial<FabricationSettings>) => {
+    const isResizingCustom =
+      settingsRef.current.frameSizeId === 'custom' &&
+      (patch.customPlatesX !== undefined || patch.customPlatesY !== undefined);
+    if ((patch.frameSizeId || isResizingCustom) && !hasUserSelectedAreaRef.current) {
+      const nextFrameSizeId = patch.frameSizeId ?? settingsRef.current.frameSizeId;
+      const nextFrame = resolveFrameSize(
+        nextFrameSizeId,
+        patch.customPlatesX ?? settingsRef.current.customPlatesX,
+        patch.customPlatesY ?? settingsRef.current.customPlatesY
+      );
+      const city = getShowcaseCityForFrame(nextFrameSizeId);
+      boundsRef.current = buildShowcaseBounds(nextFrame);
+      setSettings((prev) => ({
+        ...prev,
+        ...patch,
+        plaqueTitle: city.plaqueTitle,
+        plaqueSubtitle: city.plaqueSubtitle,
+      }));
+      return;
+    }
     setSettings((prev) => ({ ...prev, ...patch }));
   };
 
@@ -389,6 +412,7 @@ export default function App() {
   };
 
   const handleSelectPreset = (preset: MapPreset) => {
+    hasUserSelectedAreaRef.current = true;
     const isCity = preset.mode === 'city';
     const nextSettings: FabricationSettings = {
       ...settingsRef.current,
@@ -421,6 +445,7 @@ export default function App() {
   };
 
   const handlePlacePicked = (title: string, subtitle: string) => {
+    hasUserSelectedAreaRef.current = true;
     setSettings((prev) => ({
       ...prev,
       plaqueTitle: title,
@@ -622,41 +647,73 @@ export default function App() {
               />
             ) : (
               <>
-                {/* Spacious 3-Step Tab Bar */}
-                <div className="studio-tabs-bar" role="tablist">
+                {/* Persistent Studio Top Bar: 3 Steps + Always-Visible Generate CTA */}
+                <div className="studio-topbar">
+                  <div className="studio-tabs-bar" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'frame'}
+                      className={`studio-tab-btn ${activeTab === 'frame' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('frame')}
+                    >
+                      <Frame size={16} />
+                      <span>{t.tabFrame}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'area'}
+                      className={`studio-tab-btn ${activeTab === 'area' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('area')}
+                    >
+                      <MapPin size={16} />
+                      <span>{t.tabArea}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'map'}
+                      className={`studio-tab-btn ${activeTab === 'map' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('map')}
+                    >
+                      <Box size={16} />
+                      <span>{t.tabMap}</span>
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'area'}
-                    className={`studio-tab-btn ${activeTab === 'area' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('area')}
+                    className="btn-generate studio-bar-generate"
+                    disabled={isGenerating}
+                    onClick={() => {
+                      if (activeTab === 'area') {
+                        hasUserSelectedAreaRef.current = true;
+                        void requestPreview(boundsRef.current, settingsRef.current);
+                        setActiveTab('map');
+                      } else {
+                        const targetBounds = hasUserSelectedAreaRef.current
+                          ? boundsRef.current
+                          : lastGeneratedBoundsRef.current;
+                        void requestPreview(targetBounds, settingsRef.current);
+                      }
+                    }}
                   >
-                    <MapPin size={16} />
-                    <span>{t.tabArea}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'map'}
-                    className={`studio-tab-btn ${activeTab === 'map' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('map')}
-                  >
-                    <Box size={16} />
-                    <span>{t.tabMap}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'frame'}
-                    className={`studio-tab-btn ${activeTab === 'frame' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('frame')}
-                  >
-                    <Frame size={16} />
-                    <span>{t.tabFrame}</span>
+                    {isGenerating ? (
+                      <>
+                        <Loader2 size={16} className="spin" />
+                        <span>{t.generatingUnified}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={16} />
+                        <span>{t.quickGenerateBtn}</span>
+                      </>
+                    )}
                   </button>
                 </div>
 
-                {/* Tab 1: Select Area (kept mounted so Leaflet pan/zoom/route state persists) */}
+                {/* Step 2: Select Area (kept mounted so Leaflet pan/zoom/route state persists) */}
                 <div className={activeTab === 'area' ? 'studio-tab-pane' : 'studio-tab-hidden'}>
                   <MapSelector
                     lang={lang}
@@ -672,22 +729,28 @@ export default function App() {
                     isGenerating={isGenerating}
                     markers={settings.markers}
                     routeDraft={routeDraft}
-                    onRouteDraftChange={setRouteDraft}
+                    onRouteDraftChange={(next) => {
+                      if (next) hasUserSelectedAreaRef.current = true;
+                      setRouteDraft(next);
+                    }}
                     onSettingsChange={updateSettings}
-                    onMarkersChange={(nextMarkers) =>
-                      updateSettings({ markers: nextMarkers })
-                    }
+                    onMarkersChange={(nextMarkers) => {
+                      if (nextMarkers.length > 0) hasUserSelectedAreaRef.current = true;
+                      updateSettings({ markers: nextMarkers });
+                    }}
                     onBoundsChange={handleBoundsChange}
                     onSelectPreset={handleSelectPreset}
                     onPlacePicked={handlePlacePicked}
+                    onBackToFrame={() => setActiveTab('frame')}
                     onGenerateAndView={() => {
+                      hasUserSelectedAreaRef.current = true;
                       void requestPreview(boundsRef.current, settingsRef.current);
                       setActiveTab('map');
                     }}
                   />
                 </div>
 
-                {/* Tabs 2 & 3: Share one Preview3D WebGL context (gray frame in Tab 2, custom frame in Tab 3) */}
+                {/* Steps 1 & 3: Share one Preview3D WebGL context with the customer's chosen frame */}
                 {activeTab !== 'area' && (
                   <div className="studio-stage-grid">
                     <div className="studio-stage-main">
@@ -698,7 +761,7 @@ export default function App() {
                         material={material}
                         settings={effectiveSettings}
                         previewModel={previewModel}
-                        framePreviewMode={activeTab === 'map' ? 'gray' : 'custom'}
+                        framePreviewMode="custom"
                         isLoading={isGenerating}
                         errorMessage={previewError}
                         canAdminExport={canAdminExport}
@@ -742,7 +805,17 @@ export default function App() {
                       />
 
                       <div className="studio-step-nav">
-                        {activeTab === 'map' ? (
+                        {activeTab === 'frame' ? (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            style={{ marginLeft: 'auto' }}
+                            onClick={() => setActiveTab('area')}
+                          >
+                            <span>{t.stepNextToArea}</span>
+                            <ArrowRight size={16} />
+                          </button>
+                        ) : (
                           <>
                             <button
                               type="button"
@@ -754,38 +827,19 @@ export default function App() {
                             </button>
                             <button
                               type="button"
-                              className="btn-primary"
+                              className="btn-secondary"
                               onClick={() => setActiveTab('frame')}
                             >
-                              <span>{t.stepNextToFrame}</span>
-                              <ArrowRight size={16} />
+                              <ArrowLeft size={16} />
+                              <span>{t.stepBackToFrame}</span>
                             </button>
                           </>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            onClick={() => setActiveTab('map')}
-                          >
-                            <ArrowLeft size={16} />
-                            <span>{t.stepBackToMap}</span>
-                          </button>
                         )}
                       </div>
                     </div>
 
                     <div className="studio-stage-side">
-                      {activeTab === 'map' ? (
-                        <ConfigPanel
-                          lang={lang}
-                          t={t}
-                          settings={settings}
-                          routeDraft={routeDraft}
-                          onRouteDraftChange={setRouteDraft}
-                          onChange={updateSettings}
-                          onToggleLayer={handleToggleLayer}
-                        />
-                      ) : (
+                      {activeTab === 'frame' ? (
                         <FrameConfigPanel
                           lang={lang}
                           currency={currency}
@@ -793,21 +847,33 @@ export default function App() {
                           settings={settings}
                           onChange={updateSettings}
                         />
+                      ) : (
+                        <ConfigPanel
+                          lang={lang}
+                          t={t}
+                          settings={settings}
+                          routeDraft={routeDraft}
+                          onRouteDraftChange={(next) => {
+                            if (next) hasUserSelectedAreaRef.current = true;
+                            setRouteDraft(next);
+                          }}
+                          onChange={updateSettings}
+                          onToggleLayer={handleToggleLayer}
+                        />
                       )}
                     </div>
                   </div>
                 )}
 
-                {activeTab === 'frame' && (
-                  <OrderSummaryBar
-                    t={t}
-                    currency={currency}
-                    priceRsd={totalPriceRsd}
-                    summaryLine={summaryLine}
-                    disabled={isGenerating}
-                    onAddToOrder={handleAddToOrder}
-                  />
-                )}
+                {/* Persistent Order Summary & Add to Order bar across all tabs */}
+                <OrderSummaryBar
+                  t={t}
+                  currency={currency}
+                  priceRsd={totalPriceRsd}
+                  summaryLine={summaryLine}
+                  disabled={isGenerating}
+                  onAddToOrder={handleAddToOrder}
+                />
               </>
             )}
           </div>

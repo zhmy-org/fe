@@ -35,7 +35,15 @@ import {
   RouteDraftState,
 } from '../types/map';
 import { Dictionary, formatPrice } from '../i18n/translations';
-import { FRAME_SIZES, MAP_PRESETS, ROUTE_COLORS, resolveFrameSize } from '../data/catalog';
+import {
+  FRAME_SIZES,
+  MAP_PRESETS,
+  ROUTE_COLORS,
+  computeMaxCitySpanKm,
+  getShowcaseCityForFrame,
+  resolveFrameSize,
+} from '../data/catalog';
+import { FrameSizeThumb } from './FrameSizeThumb';
 import {
   computeBoundsDimensionsKm,
   formatCoordinates,
@@ -49,7 +57,6 @@ import {
   sliceRouteByPercent,
 } from '../services/gpxParser';
 
-const MAX_CITY_SPAN_KM = 4.0;
 const TERRAIN_MIN_ZOOM = 2;
 const MAX_MARKERS = 5;
 
@@ -84,13 +91,17 @@ function MarkerIconGlyph({ id, size = 14 }: { id: MarkerIconId; size?: number })
   }
 }
 
-function computeCityMinZoom(map: L.Map, box: HTMLDivElement): number {
+function computeCityMinZoom(
+  map: L.Map,
+  box: HTMLDivElement,
+  maxCitySpanKm: number
+): number {
   const bRect = box.getBoundingClientRect();
   const maxSidePx = Math.max(bRect.width, bRect.height);
   if (maxSidePx <= 0) return 14;
   const latRad = (map.getCenter().lat * Math.PI) / 180;
   const cosLat = Math.max(0.15, Math.cos(latRad));
-  const needed = (maxSidePx * 156.54303392 * cosLat) / MAX_CITY_SPAN_KM;
+  const needed = (maxSidePx * 156.54303392 * cosLat) / Math.max(0.5, maxCitySpanKm);
   return Math.min(
     18,
     Math.max(TERRAIN_MIN_ZOOM, Math.ceil(Math.log2(Math.max(1, needed))))
@@ -118,6 +129,7 @@ interface MapSelectorProps {
   onSelectPreset: (preset: MapPreset) => void;
   onPlacePicked: (title: string, subtitle: string) => void;
   onGenerateAndView: () => void;
+  onBackToFrame?: () => void;
 }
 
 export function MapSelector({
@@ -141,6 +153,7 @@ export function MapSelector({
   onSelectPreset,
   onPlacePicked,
   onGenerateAndView,
+  onBackToFrame,
 }: MapSelectorProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -149,6 +162,9 @@ export function MapSelector({
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const gpxInputRef = useRef<HTMLInputElement | null>(null);
+  const maxCitySpanKm = computeMaxCitySpanKm(frame);
+  const maxCitySpanKmRef = useRef<number>(maxCitySpanKm);
+  maxCitySpanKmRef.current = maxCitySpanKm;
   const enforceLimitRef = useRef<boolean>(enforceCityLimit);
   enforceLimitRef.current = enforceCityLimit;
 
@@ -192,8 +208,10 @@ export function MapSelector({
 
   let boxDims: { w: number; h: number } | null = null;
   if (stageSize.w > 0 && stageSize.h > 0) {
-    const maxW = Math.min(stageSize.w * 0.82, Math.max(120, stageSize.w - 88));
-    const maxH = Math.min(stageSize.h * 0.82, Math.max(120, stageSize.h - 64));
+    const padX = Math.max(56, Math.round(stageSize.w * 0.11));
+    const padY = Math.max(44, Math.round(stageSize.h * 0.11));
+    const maxW = Math.max(100, stageSize.w - padX * 2);
+    const maxH = Math.max(100, stageSize.h - padY * 2);
     let boxW = maxW;
     let boxH = boxW / aspectRatio;
     if (boxH > maxH) {
@@ -225,7 +243,7 @@ export function MapSelector({
     if (!map || !box) return;
 
     if (enforceLimitRef.current) {
-      const nextMinZoom = computeCityMinZoom(map, box);
+      const nextMinZoom = computeCityMinZoom(map, box, maxCitySpanKmRef.current);
       if (map.getMinZoom() !== nextMinZoom) {
         map.setMinZoom(nextMinZoom);
       }
@@ -421,7 +439,7 @@ export function MapSelector({
   // Keep Leaflet tile grid sized cleanly whenever the stage dimensions change
   useEffect(() => {
     if (stageSize.w === 0 || stageSize.h === 0) return;
-    mapRef.current?.invalidateSize();
+    mapRef.current?.invalidateSize({ animate: false });
   }, [stageSize.w, stageSize.h]);
 
   // Invalidate Leaflet container size whenever Tab 1 becomes visible again
@@ -539,14 +557,14 @@ export function MapSelector({
     onMarkersChange(markers.filter((m) => m.id !== id));
   };
 
-  // Recompute selection bounds and enforce city zoom limit whenever enforceCityLimit or frame aspect ratio changes
+  // Recompute selection bounds and enforce city zoom limit whenever enforceCityLimit, maxCitySpanKm, or frame aspect ratio changes
   useEffect(() => {
     const id = window.setTimeout(() => {
       syncCityZoomLimit(true);
       computeSelectionBounds();
     }, 60);
     return () => window.clearTimeout(id);
-  }, [enforceCityLimit, aspectRatio, syncCityZoomLimit, computeSelectionBounds]);
+  }, [enforceCityLimit, aspectRatio, maxCitySpanKm, syncCityZoomLimit, computeSelectionBounds]);
 
   // Recompute selection bounds cleanly once pixel viewfinder dimensions update
   useEffect(() => {
@@ -583,7 +601,7 @@ export function MapSelector({
         ? 16
         : enforceLimitRef.current
           ? box
-            ? Math.max(15, computeCityMinZoom(map, box))
+            ? Math.max(15, computeCityMinZoom(map, box, maxCitySpanKmRef.current))
             : 15
           : mode === 'city'
             ? 14
@@ -627,7 +645,15 @@ export function MapSelector({
     if (!map || pts.length < 2) return;
     const latLngs = pts.map((p) => L.latLng(p.lat, p.lng));
     const bounds = L.latLngBounds(latLngs);
-    map.fitBounds(bounds, { padding: [70, 70], maxZoom: 17, animate: true });
+    const padX =
+      boxW > 0 && stageSize.w > 0
+        ? Math.max(70, Math.round((stageSize.w - boxW) / 2) + 20)
+        : 70;
+    const padY =
+      boxH > 0 && stageSize.h > 0
+        ? Math.max(60, Math.round((stageSize.h - boxH) / 2) + 20)
+        : 70;
+    map.fitBounds(bounds, { padding: [padX, padY], maxZoom: 17, animate: true });
   };
 
   const handleSearchRouteEnd = async (which: 'from' | 'to') => {
@@ -749,7 +775,9 @@ export function MapSelector({
 
   const dims = currentBounds ? computeBoundsDimensionsKm(currentBounds) : null;
   const cityTooWide =
-    enforceCityLimit && dims && Math.max(dims.widthKm, dims.heightKm) > 4.2;
+    enforceCityLimit &&
+    dims &&
+    Math.max(dims.widthKm, dims.heightKm) > maxCitySpanKm * 1.08;
 
   const activeRoutePts = routeDraft
     ? sliceRouteByPercent(routeDraft.fullPoints, routeDraft.trimStartPct, routeDraft.trimEndPct)
@@ -778,7 +806,7 @@ export function MapSelector({
           )}
         </div>
 
-        {/* Square Leaflet Map with Aspect-Locked Frame Viewfinder */}
+        {/* Full-width Leaflet Map with Pronounced Aspect-Locked Viewfinder */}
         <div ref={stageRef} className={`leaflet-stage ${placingMarker ? 'placing-marker' : ''}`}>
           <div ref={mapContainerRef} className="leaflet-canvas" />
           {showZoomHint && (
@@ -792,24 +820,47 @@ export function MapSelector({
               <span className="corner tr" />
               <span className="corner bl" />
               <span className="corner br" />
+              <span className="selection-center-cross" />
               <div className="selection-size-tag">
-                {frame.innerWidthMm} × {frame.innerHeightMm} mm
+                {`${(frame.outerWidthMm / 10).toFixed(frame.outerWidthMm % 10 === 0 ? 0 : 1)} × ${(frame.outerHeightMm / 10).toFixed(frame.outerHeightMm % 10 === 0 ? 0 : 1)} cm`}
+                {dims
+                  ? ` · ${
+                      dims.widthKm < 10
+                        ? `${dims.widthKm.toFixed(2)} × ${dims.heightKm.toFixed(2)}`
+                        : `${dims.widthKm.toFixed(1)} × ${dims.heightKm.toFixed(1)}`
+                    } km`
+                  : ''}
               </div>
             </div>
           </div>
         </div>
 
-        {cityTooWide && <p className="map-hint-warning">{t.cityTooLargeHint}</p>}
+        {cityTooWide && (
+          <p className="map-hint-warning">
+            {t.cityTooLargeHint.replace('{km}', String(maxCitySpanKm))}
+          </p>
+        )}
 
         <div className="map-footer-actions">
-          <div className="coord-chip">
-            {dims
-              ? formatCoordinates(dims.centerLat, dims.centerLng)
-              : '43.91° N · 19.44° E'}
+          <div className="map-footer-left">
+            {onBackToFrame && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={onBackToFrame}
+              >
+                <span>← {t.stepBackToFrame}</span>
+              </button>
+            )}
+            <div className="coord-chip">
+              {dims
+                ? formatCoordinates(dims.centerLat, dims.centerLng)
+                : '43.91° N · 19.44° E'}
+            </div>
           </div>
           <button
             type="button"
-            className="btn-generate"
+            className="btn-primary"
             onClick={onGenerateAndView}
             disabled={isGenerating}
           >
@@ -821,7 +872,7 @@ export function MapSelector({
             ) : (
               <>
                 <Sparkles size={17} />
-                <span>{t.stepGenerateAndView} →</span>
+                <span>{t.tabMap} →</span>
               </>
             )}
           </button>
@@ -915,49 +966,22 @@ export function MapSelector({
               <span className="cutout-hint">{t.addressHint}</span>
             </div>
           ) : (
-            <>
-              <div className="preset-bar">
-                <span className="preset-label">{t.presetsLabel}</span>
-                <div className="preset-chips">
-                  {MAP_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
-                      onClick={() => handlePresetClick(preset)}
-                    >
-                      <span>{lang === 'sr' ? preset.nameSr : preset.nameEn}</span>
-                      <small>{preset.mode === 'city' ? '🏙' : '⛰'}</small>
-                    </button>
-                  ))}
-                </div>
+            <div className="preset-bar">
+              <span className="preset-label">{t.presetsLabel}</span>
+              <div className="preset-chips">
+                {MAP_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
+                    onClick={() => handlePresetClick(preset)}
+                  >
+                    <span>{lang === 'sr' ? preset.nameSr : preset.nameEn}</span>
+                    <small>{preset.mode === 'city' ? '🏙' : '⛰'}</small>
+                  </button>
+                ))}
               </div>
-
-              <div className="preset-bar">
-                <span className="preset-label">{t.frameSizeLabel}:</span>
-                <div className="preset-chips">
-                  {FRAME_SIZES.map((rawFs) => {
-                    const fs =
-                      rawFs.id === 'custom'
-                        ? resolveFrameSize('custom', customPlatesX, customPlatesY)
-                        : rawFs;
-                    return (
-                      <button
-                        key={fs.id}
-                        type="button"
-                        className={`preset-chip ${frameSizeId === fs.id ? 'active' : ''}`}
-                        onClick={() => onSettingsChange({ frameSizeId: fs.id })}
-                        title={formatPrice(fs.priceRsd, currency)}
-                      >
-                        <span>
-                          {fs.innerWidthMm}×{fs.innerHeightMm} mm
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
+            </div>
           )}
         </div>
       )}
@@ -1283,6 +1307,91 @@ export function MapSelector({
           )}
         </div>
       )}
+
+      {/* Always-visible visual Frame Size selector with proportional Paris previews */}
+      <div className="frame-size-visual-section">
+        <div className="frame-size-visual-head">
+          <span className="preset-label">{t.frameSizeLabel}</span>
+          <span className="frame-size-active-pill">
+            {`${(frame.outerWidthMm / 10).toFixed(frame.outerWidthMm % 10 === 0 ? 0 : 1)} × ${(frame.outerHeightMm / 10).toFixed(frame.outerHeightMm % 10 === 0 ? 0 : 1)} cm`}
+          </span>
+        </div>
+        <div className="frame-size-visual-grid">
+          {FRAME_SIZES.map((rawFs) => {
+            const fs =
+              rawFs.id === 'custom'
+                ? resolveFrameSize('custom', customPlatesX, customPlatesY)
+                : rawFs;
+            const cmW = (fs.outerWidthMm / 10).toFixed(fs.outerWidthMm % 10 === 0 ? 0 : 1);
+            const cmH = (fs.outerHeightMm / 10).toFixed(fs.outerHeightMm % 10 === 0 ? 0 : 1);
+            const city = getShowcaseCityForFrame(fs.id);
+            const cityLabel = lang === 'sr' ? city.nameSr : city.nameEn;
+            return (
+              <button
+                key={fs.id}
+                type="button"
+                className={`frame-size-visual-btn ${frameSizeId === fs.id ? 'active' : ''}`}
+                onClick={() => onSettingsChange({ frameSizeId: fs.id })}
+                title={`${lang === 'sr' ? fs.labelSr : fs.labelEn} · ${lang === 'sr' ? city.continentSr : city.continentEn} · ${formatPrice(fs.priceRsd, currency)}`}
+              >
+                <FrameSizeThumb
+                  outerWidthMm={fs.outerWidthMm}
+                  outerHeightMm={fs.outerHeightMm}
+                  cityId={city.cityId}
+                />
+                <strong>
+                  {cmW}×{cmH} cm
+                </strong>
+                <span>
+                  {cityLabel} · {formatPrice(fs.priceRsd, currency)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {frameSizeId === 'custom' && (
+          <div className="custom-plates-box">
+            <div className="custom-plates-controls">
+              <label>
+                <span>{t.customPlatesCols}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={8}
+                  value={customPlatesX ?? 3}
+                  onChange={(e) =>
+                    onSettingsChange({
+                      customPlatesX: Math.max(
+                        1,
+                        Math.min(8, Number(e.target.value) || 1)
+                      ),
+                    })
+                  }
+                />
+              </label>
+              <span className="custom-plates-x">×</span>
+              <label>
+                <span>{t.customPlatesRows}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={8}
+                  value={customPlatesY ?? 2}
+                  onChange={(e) =>
+                    onSettingsChange({
+                      customPlatesY: Math.max(
+                        1,
+                        Math.min(8, Number(e.target.value) || 1)
+                      ),
+                    })
+                  }
+                />
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
       </div>
     </div>
   );

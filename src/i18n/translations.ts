@@ -240,6 +240,9 @@ export interface Dictionary {
   fontSerif: string;
   fontMono: string;
   stepGenerateAndView: string;
+  quickGenerateBtn: string;
+  stepNextToArea: string;
+  stepBackToFrame: string;
   stepBackToArea: string;
   stepNextToFrame: string;
   stepBackToMap: string;
@@ -391,13 +394,13 @@ export const translations: Record<Language, Dictionary> = {
     footerRights: '© 2026 žmi_radionica · Sva prava zadržana',
     footerNote: 'Napravljeno za 3D štampu i ručnu obradu drveta u Srbiji.',
     cityTooLargeHint:
-      'Savet: Za gradsku mapu sa zgradama, zumiraj bliže (širina oblasti ispod ~4 km) za najbolje detalje.',
+      'Savet: Za jasne 3D zgrade na ovoj veličini rama, približi mapu (širina izbora do ~{km} km).',
     layersLabel: 'Slojevi mape (kombinuj reljef + grad)',
     layerElevation: 'Reljef / Visine',
     layerWater: 'Voda i reke',
     layerGreenery: 'Zelenilo',
     layerRoads: 'Ulice i putevi',
-    layerBuildings: '3D Zgrade (≤ 4 km)',
+    layerBuildings: '3D Zgrade',
     waterCutoutLabel: 'Izrez za vodu (otvor do dna za sjajni sloj)',
     waterCutoutHint:
       'Proseca reke i jezera potpuno kroz reljef kako bi se ispod ubacio sjajni akril, folija ili epoksi sloj.',
@@ -465,9 +468,9 @@ export const translations: Record<Language, Dictionary> = {
     detailsColorLabel: 'Boja detalja (P3C)',
     exportP3cBtn: 'P3C 3MF (7 boja)',
     exportX2dBtn: 'X2D Slojevi ZIP',
-    tabArea: '1. Izaberi oblast',
-    tabMap: '2. Pregled mape',
-    tabFrame: '3. Izaberi ram',
+    tabFrame: '1. Izaberi ram',
+    tabArea: '2. Izaberi oblast',
+    tabMap: '3. Pogledaj mapu',
     areaModeArea: 'Oblast',
     areaModeAddress: 'Tačna adresa',
     areaModePins: 'Pinovi',
@@ -505,6 +508,9 @@ export const translations: Record<Language, Dictionary> = {
     fontSerif: 'Klasični Serif',
     fontMono: 'Mono koordinate',
     stepGenerateAndView: 'Generiši i pogledaj 3D mapu',
+    quickGenerateBtn: 'Generiši 3D',
+    stepNextToArea: 'Nastavi na izbor oblasti',
+    stepBackToFrame: 'Nazad na izbor rama',
     stepBackToArea: 'Nazad na izbor oblasti',
     stepNextToFrame: 'Nastavi na izbor rama',
     stepBackToMap: 'Nazad na podešavanje mape',
@@ -654,13 +660,13 @@ export const translations: Record<Language, Dictionary> = {
     footerRights: '© 2026 žmi_radionica · All rights reserved',
     footerNote: 'Crafted for 3D printing and solid woodworking in Serbia.',
     cityTooLargeHint:
-      'Tip: For crisp 3D buildings in City mode, zoom in closer (selection width under ~4 km).',
+      'Tip: For crisp 3D buildings on this frame size, zoom in closer (selection span up to ~{km} km).',
     layersLabel: 'Map Layers (combine terrain + city)',
     layerElevation: 'Elevation Relief',
     layerWater: 'Water & Rivers',
     layerGreenery: 'Greenery',
     layerRoads: 'Roads',
-    layerBuildings: '3D Buildings (≤ 4 km)',
+    layerBuildings: '3D Buildings',
     waterCutoutLabel: 'Water Cutout (through-hole for glossy layer)',
     waterCutoutHint:
       'Cuts rivers and lakes completely through so you can place a glossy acrylic, foil, or resin layer beneath.',
@@ -728,9 +734,9 @@ export const translations: Record<Language, Dictionary> = {
     detailsColorLabel: 'Details Color (P3C)',
     exportP3cBtn: 'P3C 3MF (7 colors)',
     exportX2dBtn: 'X2D Layers ZIP',
-    tabArea: '1. Select Area',
-    tabMap: '2. View Map',
-    tabFrame: '3. Select Frame',
+    tabFrame: '1. Select Frame',
+    tabArea: '2. Select Area',
+    tabMap: '3. View Map',
     areaModeArea: 'Area',
     areaModeAddress: 'Exact Address',
     areaModePins: 'Pins',
@@ -768,6 +774,9 @@ export const translations: Record<Language, Dictionary> = {
     fontSerif: 'Classic Serif',
     fontMono: 'Mono Coords',
     stepGenerateAndView: 'Generate & View 3D Map',
+    quickGenerateBtn: 'Generate 3D',
+    stepNextToArea: 'Continue to Select Area',
+    stepBackToFrame: 'Back to Select Frame',
     stepBackToArea: 'Back to Select Area',
     stepNextToFrame: 'Continue to Select Frame',
     stepBackToMap: 'Back to Map Settings',
