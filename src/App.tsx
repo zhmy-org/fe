@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Box, Frame, MapPin } from 'lucide-react';
 import {
   AdminExportFormat,
   AuthUser,
@@ -8,11 +9,15 @@ import {
   Language,
   MapLayers,
   MapPreset,
+  MapRoute,
   OrderItem,
   PrintabilityReport,
+  RouteDraftState,
+  StudioTab,
 } from './types/map';
 import { translations } from './i18n/translations';
 import {
+  FRAME_STYLES,
   MAP_PRESETS,
   RELIEF_MATERIALS,
   WOOD_FINISHES,
@@ -26,6 +31,7 @@ import {
   fetchTier1Preview,
   logoutUser,
 } from './services/api';
+import { sliceRouteByPercent } from './services/gpxParser';
 import {
   DecodedPreviewModel,
   decodeTier1Preview,
@@ -34,6 +40,7 @@ import { Header } from './components/Header';
 import { MapSelector } from './components/MapSelector';
 import { Preview3D } from './components/Preview3D';
 import { ConfigPanel } from './components/ConfigPanel';
+import { FrameConfigPanel } from './components/FrameConfigPanel';
 import { OrderSummaryBar } from './components/OrderSummaryBar';
 import { GuestStudioGate } from './components/GuestStudioGate';
 import { AuthModal } from './components/AuthModal';
@@ -82,12 +89,17 @@ const INITIAL_SETTINGS: FabricationSettings = {
   buildingColorHex: '#9ea4ac',
   greeneryColorHex: '#5a8f54',
   detailsColorHex: '#9ca49b',
+  frameStyleId: 'classic',
+  engravingStyle: 'bezel-bottom',
+  engravingFont: 'modern',
 };
 
 export default function App() {
   const [lang, setLang] = useState<Language>('sr');
   const [currency, setCurrency] = useState<Currency>('RSD');
+  const [activeTab, setActiveTab] = useState<StudioTab>('area');
   const [settings, setSettings] = useState<FabricationSettings>(INITIAL_SETTINGS);
+  const [routeDraft, setRouteDraft] = useState<RouteDraftState | null>(null);
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -143,9 +155,42 @@ export default function App() {
     [settings.reliefMaterialId]
   );
 
+  const frameStyle = useMemo(
+    () =>
+      FRAME_STYLES.find((s) => s.id === settings.frameStyleId) ?? FRAME_STYLES[0],
+    [settings.frameStyleId]
+  );
+
+  const activeRoute: MapRoute | undefined = useMemo(() => {
+    if (!routeDraft || !routeDraft.enabled || routeDraft.fullPoints.length < 2) {
+      return undefined;
+    }
+    const pts = sliceRouteByPercent(
+      routeDraft.fullPoints,
+      routeDraft.trimStartPct,
+      routeDraft.trimEndPct
+    );
+    if (pts.length < 2) return undefined;
+    return {
+      points: pts,
+      color: routeDraft.color,
+      widthMm: routeDraft.widthMm,
+      heightMm: routeDraft.heightMm,
+      label: routeDraft.label,
+    };
+  }, [routeDraft]);
+
+  const effectiveSettings = useMemo(
+    () => ({ ...settings, route: activeRoute }),
+    [settings, activeRoute]
+  );
+  settingsRef.current = effectiveSettings;
+
   const totalPriceRsd =
-    previewModel?.estimatedPriceRsd ??
-    frame.priceRsd + wood.priceDeltaRsd + material.priceDeltaRsd;
+    frame.priceRsd +
+    wood.priceDeltaRsd +
+    material.priceDeltaRsd +
+    frameStyle.priceDeltaRsd;
 
   const handleBoundsChange = useCallback((next: GeoBounds) => {
     boundsRef.current = next;
@@ -216,9 +261,16 @@ export default function App() {
             markerMount: s.markerMount,
             mapProvider: s.mapProvider,
             filamentColorCount: s.filamentColorCount,
+            baseColorHex: s.baseColorHex,
+            waterColorHex: s.waterColorHex,
             roadColorHex: s.roadColorHex,
             buildingColorHex: s.buildingColorHex,
             greeneryColorHex: s.greeneryColorHex,
+            detailsColorHex: s.detailsColorHex,
+            frameStyleId: s.frameStyleId,
+            engravingStyle: s.engravingStyle,
+            engravingFont: s.engravingFont,
+            route: s.route,
           },
           controller.signal
         );
@@ -281,8 +333,12 @@ export default function App() {
         smoothing: settings.smoothing,
         buildingScale: settings.buildingScale,
         markers: settings.markers,
+        route: activeRoute
+          ? `${activeRoute.points.length}:${activeRoute.points[0].lat.toFixed(5)}:${activeRoute.points[activeRoute.points.length - 1].lat.toFixed(5)}:${activeRoute.color}:${activeRoute.widthMm}:${activeRoute.heightMm}`
+          : '',
       }),
     [
+      activeRoute,
       settings.baseThicknessMm,
       settings.buildingScale,
       settings.customPlatesX,
@@ -315,7 +371,7 @@ export default function App() {
         ? boundsRef.current
         : lastGeneratedBoundsRef.current;
       void requestPreview(targetBounds, settingsRef.current);
-    }, 350);
+    }, 550);
     return () => window.clearTimeout(timer);
   }, [authUser, geometrySignature, requestPreview, settings.frameSizeId]);
 
@@ -415,6 +471,10 @@ export default function App() {
       buildingColorHex: settings.buildingColorHex,
       greeneryColorHex: settings.greeneryColorHex,
       detailsColorHex: settings.detailsColorHex,
+      frameStyleId: settings.frameStyleId,
+      engravingStyle: settings.engravingStyle,
+      engravingFont: settings.engravingFont,
+      route: activeRoute,
     };
     const colorSummaryLabel =
       settings.colorStyle === 'natural'
@@ -427,7 +487,11 @@ export default function App() {
       subtitle: settings.plaqueSubtitle,
       mode: settings.mode,
       frameSizeLabel: lang === 'sr' ? frame.labelSr : frame.labelEn,
-      woodFinishLabel: lang === 'sr' ? wood.nameSr : wood.nameEn,
+      woodFinishLabel: frameStyle.isWood
+        ? `${lang === 'sr' ? frameStyle.nameSr : frameStyle.nameEn} · ${lang === 'sr' ? wood.nameSr : wood.nameEn}`
+        : lang === 'sr'
+          ? frameStyle.nameSr
+          : frameStyle.nameEn,
       materialLabel: colorSummaryLabel,
       bounds: lastGeneratedBoundsRef.current,
       priceRsd: totalPriceRsd,
@@ -473,6 +537,10 @@ export default function App() {
     buildingColorHex: settings.buildingColorHex,
     greeneryColorHex: settings.greeneryColorHex,
     detailsColorHex: settings.detailsColorHex,
+    frameStyleId: settings.frameStyleId,
+    engravingStyle: settings.engravingStyle,
+    engravingFont: settings.engravingFont,
+    route: activeRoute,
   });
 
   const handleQuickAdminExport = async (format: AdminExportFormat) => {
@@ -503,7 +571,7 @@ export default function App() {
   const canAdminExport =
     authUser?.role === 'ADMIN' || authUser?.role === 'OPERATOR';
 
-  const summaryLine = `${lang === 'sr' ? frame.labelSr : frame.labelEn} · ${lang === 'sr' ? wood.nameSr : wood.nameEn} · ${settings.colorStyle === 'natural' ? t.colorStyleNatural : t.colorStyleCustom}`;
+  const summaryLine = `${lang === 'sr' ? frame.labelSr : frame.labelEn} · ${lang === 'sr' ? frameStyle.nameSr : frameStyle.nameEn}${frameStyle.isWood ? ` (${lang === 'sr' ? wood.nameSr : wood.nameEn})` : ''} · ${settings.colorStyle === 'natural' ? t.colorStyleNatural : t.colorStyleCustom}`;
 
   return (
     <div className="app-shell">
@@ -554,95 +622,195 @@ export default function App() {
               />
             ) : (
               <>
-                <div className="studio-layout">
-                  <div className="studio-left-col">
-                    <MapSelector
-                      lang={lang}
-                      t={t}
-                      mode={settings.mode}
-                      enforceCityLimit={settings.layers.buildings}
-                      frame={frame}
-                      isGenerating={isGenerating}
-                      markers={settings.markers}
-                      onMarkersChange={(nextMarkers) =>
-                        updateSettings({ markers: nextMarkers })
-                      }
-                      onBoundsChange={handleBoundsChange}
-                      onSelectPreset={handleSelectPreset}
-                      onPlacePicked={handlePlacePicked}
-                      onGenerate={() => void requestPreview()}
-                    />
-
-                    <Preview3D
-                      t={t}
-                      frame={frame}
-                      wood={wood}
-                      material={material}
-                      settings={settings}
-                      previewModel={previewModel}
-                      isLoading={isGenerating}
-                      errorMessage={previewError}
-                      canAdminExport={canAdminExport}
-                      exportingFormat={exportingFormat}
-                      checkingPrintability={checkingPrintability}
-                      printabilityReport={printabilityReport}
-                      onAdminExport={(fmt) => void handleQuickAdminExport(fmt)}
-                      onToggleMarkerMount={() =>
-                        updateSettings({
-                          markerMount:
-                            (settings.markerMount ?? 'socket') === 'socket'
-                              ? 'raised'
-                              : 'socket',
-                        })
-                      }
-                      onToggleMapProvider={() => {
-                        const cur = settings.mapProvider ?? 'hybrid';
-                        const next =
-                          cur === 'hybrid'
-                            ? 'overture'
-                            : cur === 'overture'
-                              ? 'overpass'
-                              : 'hybrid';
-                        updateSettings({ mapProvider: next });
-                      }}
-                      onCheckPrintability={() => void handleCheckPrintability()}
-                      onToggleFrame={() =>
-                        updateSettings({ showFrame: !settings.showFrame })
-                      }
-                      onToggleWireframe={() =>
-                        updateSettings({ wireframe: !settings.wireframe })
-                      }
-                      onToggleColorStyle={() =>
-                        updateSettings({
-                          colorStyle:
-                            settings.colorStyle === 'natural'
-                              ? 'material'
-                              : 'natural',
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="studio-right-col">
-                    <ConfigPanel
-                      lang={lang}
-                      currency={currency}
-                      t={t}
-                      settings={settings}
-                      onChange={updateSettings}
-                      onToggleLayer={handleToggleLayer}
-                    />
-                  </div>
+                {/* Spacious 3-Step Tab Bar */}
+                <div className="studio-tabs-bar" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'area'}
+                    className={`studio-tab-btn ${activeTab === 'area' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('area')}
+                  >
+                    <MapPin size={16} />
+                    <span>{t.tabArea}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'map'}
+                    className={`studio-tab-btn ${activeTab === 'map' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('map')}
+                  >
+                    <Box size={16} />
+                    <span>{t.tabMap}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'frame'}
+                    className={`studio-tab-btn ${activeTab === 'frame' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('frame')}
+                  >
+                    <Frame size={16} />
+                    <span>{t.tabFrame}</span>
+                  </button>
                 </div>
 
-                <OrderSummaryBar
-                  t={t}
-                  currency={currency}
-                  priceRsd={totalPriceRsd}
-                  summaryLine={summaryLine}
-                  disabled={isGenerating}
-                  onAddToOrder={handleAddToOrder}
-                />
+                {/* Tab 1: Select Area (kept mounted so Leaflet pan/zoom/route state persists) */}
+                <div className={activeTab === 'area' ? 'studio-tab-pane' : 'studio-tab-hidden'}>
+                  <MapSelector
+                    lang={lang}
+                    currency={currency}
+                    t={t}
+                    isVisible={activeTab === 'area'}
+                    mode={settings.mode}
+                    enforceCityLimit={settings.layers.buildings}
+                    frame={frame}
+                    frameSizeId={settings.frameSizeId}
+                    customPlatesX={settings.customPlatesX}
+                    customPlatesY={settings.customPlatesY}
+                    isGenerating={isGenerating}
+                    markers={settings.markers}
+                    routeDraft={routeDraft}
+                    onRouteDraftChange={setRouteDraft}
+                    onSettingsChange={updateSettings}
+                    onMarkersChange={(nextMarkers) =>
+                      updateSettings({ markers: nextMarkers })
+                    }
+                    onBoundsChange={handleBoundsChange}
+                    onSelectPreset={handleSelectPreset}
+                    onPlacePicked={handlePlacePicked}
+                    onGenerateAndView={() => {
+                      void requestPreview(boundsRef.current, settingsRef.current);
+                      setActiveTab('map');
+                    }}
+                  />
+                </div>
+
+                {/* Tabs 2 & 3: Share one Preview3D WebGL context (gray frame in Tab 2, custom frame in Tab 3) */}
+                {activeTab !== 'area' && (
+                  <div className="studio-stage-grid">
+                    <div className="studio-stage-main">
+                      {activeTab === 'map' && (
+                        <div className="gray-frame-notice">{t.grayFrameBadge}</div>
+                      )}
+                      <Preview3D
+                        t={t}
+                        frame={frame}
+                        wood={wood}
+                        material={material}
+                        settings={effectiveSettings}
+                        previewModel={previewModel}
+                        framePreviewMode={activeTab === 'map' ? 'gray' : 'custom'}
+                        isLoading={isGenerating}
+                        errorMessage={previewError}
+                        canAdminExport={canAdminExport}
+                        exportingFormat={exportingFormat}
+                        checkingPrintability={checkingPrintability}
+                        printabilityReport={printabilityReport}
+                        onAdminExport={(fmt) => void handleQuickAdminExport(fmt)}
+                        onToggleMarkerMount={() =>
+                          updateSettings({
+                            markerMount:
+                              (settings.markerMount ?? 'socket') === 'socket'
+                                ? 'raised'
+                                : 'socket',
+                          })
+                        }
+                        onToggleMapProvider={() => {
+                          const cur = settings.mapProvider ?? 'hybrid';
+                          const next =
+                            cur === 'hybrid'
+                              ? 'overture'
+                              : cur === 'overture'
+                                ? 'overpass'
+                                : 'hybrid';
+                          updateSettings({ mapProvider: next });
+                        }}
+                        onCheckPrintability={() => void handleCheckPrintability()}
+                        onToggleFrame={() =>
+                          updateSettings({ showFrame: !settings.showFrame })
+                        }
+                        onToggleWireframe={() =>
+                          updateSettings({ wireframe: !settings.wireframe })
+                        }
+                        onToggleColorStyle={() =>
+                          updateSettings({
+                            colorStyle:
+                              settings.colorStyle === 'natural'
+                                ? 'material'
+                                : 'natural',
+                          })
+                        }
+                      />
+
+                      <div className="studio-step-nav">
+                        {activeTab === 'map' ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={() => setActiveTab('area')}
+                            >
+                              <ArrowLeft size={16} />
+                              <span>{t.stepBackToArea}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => setActiveTab('frame')}
+                            >
+                              <span>{t.stepNextToFrame}</span>
+                              <ArrowRight size={16} />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setActiveTab('map')}
+                          >
+                            <ArrowLeft size={16} />
+                            <span>{t.stepBackToMap}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="studio-stage-side">
+                      {activeTab === 'map' ? (
+                        <ConfigPanel
+                          lang={lang}
+                          t={t}
+                          settings={settings}
+                          routeDraft={routeDraft}
+                          onRouteDraftChange={setRouteDraft}
+                          onChange={updateSettings}
+                          onToggleLayer={handleToggleLayer}
+                        />
+                      ) : (
+                        <FrameConfigPanel
+                          lang={lang}
+                          currency={currency}
+                          t={t}
+                          settings={settings}
+                          onChange={updateSettings}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'frame' && (
+                  <OrderSummaryBar
+                    t={t}
+                    currency={currency}
+                    priceRsd={totalPriceRsd}
+                    summaryLine={summaryLine}
+                    disabled={isGenerating}
+                    onAddToOrder={handleAddToOrder}
+                  />
+                )}
               </>
             )}
           </div>

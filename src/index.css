@@ -2702,6 +2702,355 @@ input {
   color: #fff;
 }
 
+/* 3-Tab Studio Workspace */
+.studio-tabs-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.45rem;
+  border-radius: 14px;
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+}
+
+.studio-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.62rem 1rem;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.studio-tab-btn:hover {
+  background: rgba(45, 71, 57, 0.06);
+  color: var(--ink);
+}
+
+.studio-tab-btn.active {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(45, 71, 57, 0.22);
+}
+
+.studio-tab-hidden {
+  display: none;
+}
+
+.studio-tab-pane .leaflet-stage {
+  height: clamp(420px, 58vh, 640px);
+}
+
+.studio-stage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(320px, 390px);
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.studio-stage-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.studio-stage-main .three-viewport {
+  height: clamp(440px, 60vh, 660px);
+}
+
+.studio-stage-side {
+  min-width: 0;
+}
+
+.gray-frame-notice {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  background: #e5e8ed;
+  color: #3f4650;
+  border: 1px solid #cfd5de;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.studio-step-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* Tab 1 Sub-mode Pills & Route Controls */
+.area-mode-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+
+.area-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-tint);
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.area-mode-pill.active {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
+}
+
+.area-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 0.75rem;
+}
+
+.address-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.route-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.8rem;
+  margin-bottom: 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+}
+
+.route-inputs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+.route-field {
+  position: relative;
+}
+
+.route-field input {
+  width: 100%;
+  padding: 0.52rem 0.72rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: #fffdf9;
+  font-size: 0.84rem;
+}
+
+.route-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.route-profile-group,
+.route-cta-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.route-trim-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.route-trim-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+}
+
+.route-trim-sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.route-style-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* Tab 3 Frame Style & Engraving Controls */
+.frame-style-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.frame-style-card {
+  display: flex;
+  align-items: center;
+  gap: 0.68rem;
+  text-align: left;
+  padding: 0.55rem 0.72rem;
+  border-radius: 11px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-tint);
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.frame-style-card.active {
+  border-color: var(--pine);
+  background: #edf3ef;
+}
+
+.frame-style-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  border-style: solid;
+  background: #f4efe4;
+  flex-shrink: 0;
+}
+
+.frame-style-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.frame-style-copy strong {
+  font-size: 0.84rem;
+}
+
+.frame-style-copy small {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.frame-style-price {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--pine);
+  flex-shrink: 0;
+}
+
+.engraving-style-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.engraving-font-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.engraving-font-row .mode-btn {
+  justify-content: center;
+  text-align: center;
+  padding: 0.52rem 0.35rem;
+  font-size: 0.78rem;
+}
+
+.font-serif {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+@media (max-width: 960px) {
+  .studio-stage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio-tab-pane .leaflet-stage {
+    height: 360px;
+  }
+  .studio-stage-main .three-viewport {
+    height: 360px;
+  }
+  .route-inputs-grid,
+  .route-trim-sliders {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .studio-tabs-bar {
+    gap: 0.3rem;
+    padding: 0.3rem;
+  }
+  .studio-tab-btn {
+    padding: 0.48rem 0.4rem;
+    font-size: 0.74rem;
+    gap: 0.3rem;
+    flex-direction: column;
+    min-height: 52px;
+    text-align: center;
+  }
+  .area-mode-pills {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .area-mode-pill {
+    justify-content: center;
+    font-size: 0.76rem;
+    padding: 0.44rem 0.55rem;
+  }
+  .route-field input {
+    font-size: 16px;
+  }
+  .engraving-font-row {
+    grid-template-columns: 1fr;
+  }
+  .studio-step-nav .btn-primary,
+  .studio-step-nav .btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 900px) {
   .admin-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

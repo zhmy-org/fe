@@ -1,4 +1,11 @@
-import { FrameSize, MapPreset, MarkerSocketSpec, ReliefMaterial, WoodFinish } from '../types/map';
+import {
+  FrameSize,
+  FrameStyleOption,
+  MapPreset,
+  MarkerSocketSpec,
+  ReliefMaterial,
+  WoodFinish,
+} from '../types/map';
 
 export const X2D_TILE_MM = 190;
 
@@ -198,6 +205,75 @@ export const NATURAL_COLOR_PRESET = {
   buildingColorHex: '#9ea4ac',
   detailsColorHex: '#9ca49b',
 } as const;
+
+export const ROUTE_COLORS: FilamentAccentColor[] = [
+  { id: 'crimson', nameSr: 'Crvena', nameEn: 'Crimson Red', hex: '#e11d48' },
+  { id: 'orange', nameSr: 'Narandžasta', nameEn: 'Trail Orange', hex: '#ea580c' },
+  { id: 'amber', nameSr: 'Ćilibar Zlatna', nameEn: 'Amber Gold', hex: '#d97706' },
+  { id: 'emerald', nameSr: 'Smaragd Zelena', nameEn: 'Emerald', hex: '#16a34a' },
+  { id: 'cobalt', nameSr: 'Kobalt Plava', nameEn: 'Cobalt Blue', hex: '#2563eb' },
+  { id: 'violet', nameSr: 'Ljubičasta', nameEn: 'Violet', hex: '#7c3aed' },
+];
+
+export const FRAME_STYLES: FrameStyleOption[] = [
+  {
+    id: 'classic',
+    nameSr: 'Klasični drveni',
+    nameEn: 'Classic Wood',
+    descSr: 'Standardni profil od masivnog drveta',
+    descEn: 'Balanced solid-wood mitered bezel',
+    isWood: true,
+    borderScale: 1.0,
+    depthScale: 1.0,
+    priceDeltaRsd: 0,
+  },
+  {
+    id: 'slim',
+    nameSr: 'Tanki moderni',
+    nameEn: 'Slim Modern',
+    descSr: 'Uzak, minimalistički okvir',
+    descEn: 'Minimal narrow wooden gallery edge',
+    isWood: true,
+    borderScale: 0.58,
+    depthScale: 1.0,
+    priceDeltaRsd: 0,
+  },
+  {
+    id: 'shadowbox',
+    nameSr: 'Duboki shadowbox',
+    nameEn: 'Deep Shadowbox',
+    descSr: 'Extra dubok ram za izražen reljef',
+    descEn: 'Extra-deep display box for tall relief',
+    isWood: true,
+    borderScale: 0.92,
+    depthScale: 1.5,
+    priceDeltaRsd: 1500,
+  },
+  {
+    id: 'matte-black',
+    nameSr: 'Mat crni',
+    nameEn: 'Matte Black',
+    descSr: 'Satin crni galerijski završni sloj',
+    descEn: 'Sleek satin charcoal gallery frame',
+    isWood: false,
+    solidHex: '#1e2022',
+    borderScale: 0.85,
+    depthScale: 1.0,
+    priceDeltaRsd: 600,
+  },
+  {
+    id: 'matte-white',
+    nameSr: 'Mat beli',
+    nameEn: 'Matte White',
+    descSr: 'Čist beli skandinavski ram',
+    descEn: 'Clean satin off-white Nordic frame',
+    isWood: false,
+    solidHex: '#f3f1ec',
+    borderScale: 0.85,
+    depthScale: 1.0,
+    priceDeltaRsd: 600,
+  },
+];
 
 export const WOOD_FINISHES: WoodFinish[] = [
   {

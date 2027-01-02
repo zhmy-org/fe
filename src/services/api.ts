@@ -4,6 +4,7 @@ import {
   AuthUser,
   Currency,
   MapPreviewRequest,
+  MapRoutePoint,
   OrderCounts,
   OrderItem,
   OrderStatus,
@@ -142,6 +143,33 @@ export async function searchPlacesApi(query: string): Promise<SearchPlaceDto[]> 
   }
   const data = (await res.json()) as { results: SearchPlaceDto[] };
   return data.results ?? [];
+}
+
+export interface RouteApiResponse {
+  points: MapRoutePoint[];
+  distanceKm: number;
+  durationMin: number;
+  cached?: boolean;
+}
+
+export async function fetchRouteApi(
+  from: MapRoutePoint,
+  to: MapRoutePoint,
+  profile: 'walking' | 'cycling' | 'driving' = 'walking'
+): Promise<RouteApiResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/maps/route`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ from, to, profile }),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await readErrorMessage(res));
+  }
+  return (await res.json()) as RouteApiResponse;
 }
 
 export async function createOrderApi(input: {

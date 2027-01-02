@@ -9,6 +9,48 @@ export type AdminExportFormat = '3mf' | 'x2d-layers' | 'stl' | 'pins-stl' | 'jso
 export type UserRole = 'CUSTOMER' | 'OPERATOR' | 'ADMIN';
 export type MarkerIconId = 'pin' | 'home' | 'heart' | 'star' | 'flag' | 'anchor';
 export type MarkerMount = 'socket' | 'raised';
+export type StudioTab = 'area' | 'map' | 'frame';
+export type FrameStyleId = 'classic' | 'slim' | 'shadowbox' | 'matte-black' | 'matte-white';
+export type EngravingStyle = 'bezel-bottom' | 'plaque-brass' | 'plaque-wood' | 'none';
+export type EngravingFont = 'modern' | 'serif' | 'mono';
+
+export interface FrameStyleOption {
+  id: FrameStyleId;
+  nameSr: string;
+  nameEn: string;
+  descSr: string;
+  descEn: string;
+  isWood: boolean;
+  solidHex?: string;
+  borderScale: number;
+  depthScale: number;
+  priceDeltaRsd: number;
+}
+
+export interface MapRoutePoint {
+  lat: number;
+  lng: number;
+}
+
+export interface MapRoute {
+  points: MapRoutePoint[];
+  color: string;
+  widthMm: number;
+  heightMm: number;
+  label?: string;
+}
+
+export interface RouteDraftState {
+  fullPoints: MapRoutePoint[];
+  trimStartPct: number;
+  trimEndPct: number;
+  color: string;
+  widthMm: number;
+  heightMm: number;
+  enabled: boolean;
+  label?: string;
+  distanceKm: number;
+}
 
 export interface MarkerSocketSpec {
   tier: 'small' | 'large';
@@ -156,6 +198,10 @@ export interface FabricationSettings {
   buildingColorHex: string;
   greeneryColorHex: string;
   detailsColorHex: string;
+  frameStyleId: FrameStyleId;
+  engravingStyle: EngravingStyle;
+  engravingFont: EngravingFont;
+  route?: MapRoute;
 }
 
 export interface Tier1PreviewLayer {
@@ -195,6 +241,7 @@ export interface Tier1PreviewResponse {
     details?: Tier1PreviewLayer;
     roads: Tier1PreviewLayer;
     buildings: Tier1PreviewLayer;
+    route?: Tier1PreviewLayer;
     markers?: Tier1PreviewLayer;
   };
 }
@@ -227,6 +274,10 @@ export interface MapPreviewRequest {
   buildingColorHex?: string;
   greeneryColorHex?: string;
   detailsColorHex?: string;
+  frameStyleId?: FrameStyleId;
+  engravingStyle?: EngravingStyle;
+  engravingFont?: EngravingFont;
+  route?: MapRoute;
 }
 
 export interface OrderItem {

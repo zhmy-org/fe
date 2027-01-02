@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   AdminExportFormat,
+  EngravingFont,
   FabricationSettings,
   FrameSize,
   PrintabilityReport,
@@ -23,7 +24,7 @@ import {
 } from '../types/map';
 import { Dictionary } from '../i18n/translations';
 import { DecodedPreviewModel } from '../services/previewDecoder';
-import { getMarkerSocketSpec } from '../data/catalog';
+import { FRAME_STYLES, getMarkerSocketSpec } from '../data/catalog';
 
 interface Preview3DProps {
   t: Dictionary;
@@ -32,6 +33,7 @@ interface Preview3DProps {
   material: ReliefMaterial;
   settings: FabricationSettings;
   previewModel: DecodedPreviewModel | null;
+  framePreviewMode?: 'gray' | 'custom';
   isLoading: boolean;
   errorMessage: string | null;
   canAdminExport?: boolean;
@@ -80,35 +82,60 @@ function createWoodTexture(baseHex: string, grainHex: string): THREE.CanvasTextu
 function createPlaqueTexture(
   title: string,
   subtitle: string,
-  woodHex: string
+  bgHex: string,
+  fontStyle: EngravingFont = 'modern',
+  isBrass = false
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 160;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = woodHex;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (isBrass) {
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, '#dfc270');
+      grad.addColorStop(0.5, '#c79e43');
+      grad.addColorStop(1, '#a9802b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = 'rgba(42, 30, 10, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+    } else {
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
 
-    const c = new THREE.Color(woodHex);
+    const c = new THREE.Color(isBrass ? '#c79e43' : bgHex);
     const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
-    const ink = lum < 0.28 ? '#ede4d5' : '#261a10';
+    const ink = isBrass ? '#231a0d' : lum < 0.3 ? '#ede4d5' : '#261a10';
+
+    const titleFont =
+      fontStyle === 'serif'
+        ? '700 48px "Fraunces", Georgia, serif'
+        : fontStyle === 'mono'
+          ? '600 40px "JetBrains Mono", monospace'
+          : '600 46px "Plus Jakarta Sans", sans-serif';
+    const subFont =
+      fontStyle === 'serif'
+        ? '500 24px "Fraunces", Georgia, serif'
+        : '500 24px "JetBrains Mono", monospace';
 
     ctx.fillStyle = ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.font = '600 46px "Plus Jakarta Sans", sans-serif';
+    ctx.font = titleFont;
     ctx.fillText(
       (title || 'ŽMI RADIONICA').slice(0, 42).toUpperCase(),
       512,
       62,
-      940
+      920
     );
 
     ctx.globalAlpha = 0.78;
-    ctx.font = '500 24px "JetBrains Mono", monospace';
-    ctx.fillText((subtitle || '').slice(0, 56), 512, 114, 940);
+    ctx.font = subFont;
+    ctx.fillText((subtitle || '').slice(0, 56), 512, 114, 920);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -122,6 +149,7 @@ export function Preview3D({
   material,
   settings,
   previewModel,
+  framePreviewMode = 'custom',
   isLoading,
   errorMessage,
   canAdminExport = false,
@@ -381,6 +409,15 @@ export function Preview3D({
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
+      const routeMat = new THREE.MeshStandardMaterial({
+        color: settings.route?.color || '#ffffff',
+        vertexColors: !settings.route?.color && Boolean(previewModel.routeGeometry.getAttribute('color')),
+        roughness: 0.38,
+        metalness: 0.08,
+        wireframe: settings.wireframe,
+        side: THREE.DoubleSide,
+        shadowSide: THREE.FrontSide,
+      });
       const markerMat = new THREE.MeshStandardMaterial({
         color: '#ffffff',
         vertexColors: true,
@@ -390,7 +427,7 @@ export function Preview3D({
         side: THREE.DoubleSide,
         shadowSide: THREE.FrontSide,
       });
-      disposableMaterials.push(baseMat, waterMat, parkMat, detailMat, roadMat, bldgMat, markerMat);
+      disposableMaterials.push(baseMat, waterMat, parkMat, detailMat, roadMat, bldgMat, routeMat, markerMat);
 
       const previewGroup = new THREE.Group();
       previewGroup.scale.set(longestMm, longestMm, longestMm);
@@ -402,6 +439,7 @@ export function Preview3D({
         [previewModel.waterGeometry, waterMat],
         [previewModel.roadsGeometry, roadMat],
         [previewModel.buildingsGeometry, bldgMat],
+        [previewModel.routeGeometry, routeMat],
         [previewModel.markersGeometry, markerMat],
       ];
 
@@ -436,26 +474,51 @@ export function Preview3D({
       }
     }
 
-    // 2. Handcrafted Solid Wood Frame around the preview
+    // 2. Neutral studio gray frame (Tab 2) OR full custom frame profile & engraving (Tab 3)
     if (settings.showFrame) {
-      const woodTex = createWoodTexture(wood.hex, wood.grainHex);
-      disposableTextures.push(woodTex);
+      const isGray = framePreviewMode === 'gray';
+      const frameStyle =
+        FRAME_STYLES.find((s) => s.id === settings.frameStyleId) ?? FRAME_STYLES[0];
 
-      const woodMat = new THREE.MeshStandardMaterial({
-        map: woodTex,
-        roughness: 0.62,
-        metalness: 0.04,
-      });
-      disposableMaterials.push(woodMat);
+      let frameMat: THREE.MeshStandardMaterial;
+      let frameBgHex: string;
+
+      if (isGray) {
+        frameBgHex = '#9aa1ab';
+        frameMat = new THREE.MeshStandardMaterial({
+          color: '#9aa1ab',
+          roughness: 0.82,
+          metalness: 0.05,
+        });
+      } else if (frameStyle.isWood) {
+        const woodTex = createWoodTexture(wood.hex, wood.grainHex);
+        disposableTextures.push(woodTex);
+        frameBgHex = wood.hex;
+        frameMat = new THREE.MeshStandardMaterial({
+          map: woodTex,
+          roughness: 0.62,
+          metalness: 0.04,
+        });
+      } else {
+        frameBgHex = frameStyle.solidHex ?? '#1e2022';
+        frameMat = new THREE.MeshStandardMaterial({
+          color: frameBgHex,
+          roughness: frameStyle.id === 'matte-white' ? 0.56 : 0.44,
+          metalness: 0.08,
+        });
+      }
+      disposableMaterials.push(frameMat);
 
       const iw = frame.innerWidthMm;
       const ih = frame.innerHeightMm;
-      const b = frame.borderMm;
-      const depth = Math.max(
+      const b = isGray ? frame.borderMm * 0.72 : frame.borderMm * frameStyle.borderScale;
+      const baseDepth = Math.max(
         frame.depthMm,
         settings.baseThicknessMm + settings.maxReliefHeightMm + 4
       );
-      const bottomRailExtra = 18;
+      const depth = isGray ? baseDepth * 0.92 : baseDepth * frameStyle.depthScale;
+      const hasEngraving = !isGray && settings.engravingStyle !== 'none';
+      const bottomRailExtra = hasEngraving ? 18 : 0;
 
       const backingGeom = new THREE.BoxGeometry(
         iw + b * 1.4,
@@ -464,14 +527,14 @@ export function Preview3D({
       );
       backingGeom.translate(0, -bottomRailExtra / 2, -1.6);
       disposableGeometries.push(backingGeom);
-      const backingMesh = new THREE.Mesh(backingGeom, woodMat);
+      const backingMesh = new THREE.Mesh(backingGeom, frameMat);
       backingMesh.receiveShadow = true;
       zUpGroup.add(backingMesh);
 
       const topGeom = new THREE.BoxGeometry(iw + b * 2, b, depth);
       topGeom.translate(0, ih / 2 + b / 2, depth / 2 - 2);
       disposableGeometries.push(topGeom);
-      const topMesh = new THREE.Mesh(topGeom, woodMat);
+      const topMesh = new THREE.Mesh(topGeom, frameMat);
       topMesh.castShadow = true;
       topMesh.receiveShadow = true;
       zUpGroup.add(topMesh);
@@ -480,7 +543,7 @@ export function Preview3D({
       const botGeom = new THREE.BoxGeometry(iw + b * 2, bottomRailH, depth);
       botGeom.translate(0, -(ih / 2 + bottomRailH / 2), depth / 2 - 2);
       disposableGeometries.push(botGeom);
-      const botMesh = new THREE.Mesh(botGeom, woodMat);
+      const botMesh = new THREE.Mesh(botGeom, frameMat);
       botMesh.castShadow = true;
       botMesh.receiveShadow = true;
       zUpGroup.add(botMesh);
@@ -488,7 +551,7 @@ export function Preview3D({
       const leftGeom = new THREE.BoxGeometry(b, ih, depth);
       leftGeom.translate(-(iw / 2 + b / 2), 0, depth / 2 - 2);
       disposableGeometries.push(leftGeom);
-      const leftMesh = new THREE.Mesh(leftGeom, woodMat);
+      const leftMesh = new THREE.Mesh(leftGeom, frameMat);
       leftMesh.castShadow = true;
       leftMesh.receiveShadow = true;
       zUpGroup.add(leftMesh);
@@ -496,28 +559,49 @@ export function Preview3D({
       const rightGeom = new THREE.BoxGeometry(b, ih, depth);
       rightGeom.translate(iw / 2 + b / 2, 0, depth / 2 - 2);
       disposableGeometries.push(rightGeom);
-      const rightMesh = new THREE.Mesh(rightGeom, woodMat);
+      const rightMesh = new THREE.Mesh(rightGeom, frameMat);
       rightMesh.castShadow = true;
       rightMesh.receiveShadow = true;
       zUpGroup.add(rightMesh);
 
-      const plaqueTex = createPlaqueTexture(
-        settings.plaqueTitle,
-        settings.plaqueSubtitle,
-        wood.hex
-      );
-      disposableTextures.push(plaqueTex);
-      const plaqueMat = new THREE.MeshStandardMaterial({
-        map: plaqueTex,
-        roughness: 0.68,
-      });
-      disposableMaterials.push(plaqueMat);
+      if (hasEngraving) {
+        const isBrass = settings.engravingStyle === 'plaque-brass';
+        const isWoodPlaque = settings.engravingStyle === 'plaque-wood';
+        const plaqueBg = isWoodPlaque
+          ? new THREE.Color(frameBgHex).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35
+            ? '#d9c09c'
+            : '#4a3220'
+          : frameBgHex;
+        const plaqueTex = createPlaqueTexture(
+          settings.plaqueTitle,
+          settings.plaqueSubtitle,
+          plaqueBg,
+          settings.engravingFont,
+          isBrass
+        );
+        disposableTextures.push(plaqueTex);
+        const plaqueMat = new THREE.MeshStandardMaterial({
+          map: plaqueTex,
+          roughness: isBrass ? 0.28 : 0.65,
+          metalness: isBrass ? 0.68 : 0.04,
+        });
+        disposableMaterials.push(plaqueMat);
 
-      const plaqueGeom = new THREE.PlaneGeometry(iw * 0.9, bottomRailH * 0.72);
-      plaqueGeom.translate(0, -(ih / 2 + bottomRailH / 2), depth - 1.85);
-      disposableGeometries.push(plaqueGeom);
-      const plaqueMesh = new THREE.Mesh(plaqueGeom, plaqueMat);
-      zUpGroup.add(plaqueMesh);
+        if (isBrass || isWoodPlaque) {
+          const plaquePlateGeom = new THREE.BoxGeometry(iw * 0.72, Math.max(18, bottomRailH * 0.68), 1.4);
+          plaquePlateGeom.translate(0, -(ih / 2 + bottomRailH / 2), depth - 1.3);
+          disposableGeometries.push(plaquePlateGeom);
+          const plaqueMesh = new THREE.Mesh(plaquePlateGeom, plaqueMat);
+          plaqueMesh.castShadow = true;
+          zUpGroup.add(plaqueMesh);
+        } else {
+          const plaqueGeom = new THREE.PlaneGeometry(iw * 0.9, bottomRailH * 0.72);
+          plaqueGeom.translate(0, -(ih / 2 + bottomRailH / 2), depth - 1.85);
+          disposableGeometries.push(plaqueGeom);
+          const plaqueMesh = new THREE.Mesh(plaqueGeom, plaqueMat);
+          zUpGroup.add(plaqueMesh);
+        }
+      }
     }
 
     requestRenderRef.current();
@@ -527,7 +611,7 @@ export function Preview3D({
       disposableTextures.forEach((tx) => tx.dispose());
       disposableGeometries.forEach((g) => g.dispose());
     };
-  }, [frame, wood, material, settings, previewModel]);
+  }, [frame, wood, material, settings, previewModel, framePreviewMode]);
 
   const resetCamera = () => {
     const cam = cameraRef.current;

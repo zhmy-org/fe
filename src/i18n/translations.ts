@@ -199,6 +199,49 @@ export interface Dictionary {
   detailsColorLabel: string;
   exportP3cBtn: string;
   exportX2dBtn: string;
+  tabArea: string;
+  tabMap: string;
+  tabFrame: string;
+  areaModeArea: string;
+  areaModeAddress: string;
+  areaModePins: string;
+  areaModeRoute: string;
+  addressSearchPlaceholder: string;
+  addressHint: string;
+  addressPinAutoBtn: string;
+  routeFromPlaceholder: string;
+  routeToPlaceholder: string;
+  routeWalk: string;
+  routeBike: string;
+  routeDrive: string;
+  routeFindBtn: string;
+  routeFinding: string;
+  routeUploadGpxBtn: string;
+  routeTrimStartLabel: string;
+  routeTrimEndLabel: string;
+  routeFitFrameBtn: string;
+  routeColorLabel: string;
+  routeShow3dLabel: string;
+  routeClearBtn: string;
+  routeWidthLabel: string;
+  routeHeightLabel: string;
+  routeErrorGeneric: string;
+  routeHint: string;
+  grayFrameBadge: string;
+  frameStyleLabel: string;
+  engravingStyleLabel: string;
+  engravingBezelBottom: string;
+  engravingPlaqueBrass: string;
+  engravingPlaqueWood: string;
+  engravingNone: string;
+  engravingFontLabel: string;
+  fontModern: string;
+  fontSerif: string;
+  fontMono: string;
+  stepGenerateAndView: string;
+  stepBackToArea: string;
+  stepNextToFrame: string;
+  stepBackToMap: string;
 }
 
 export const translations: Record<Language, Dictionary> = {
@@ -420,6 +463,49 @@ export const translations: Record<Language, Dictionary> = {
     detailsColorLabel: 'Boja detalja (P3C)',
     exportP3cBtn: 'P3C 3MF (7 boja)',
     exportX2dBtn: 'X2D Slojevi ZIP',
+    tabArea: '1. Izaberi oblast',
+    tabMap: '2. Pregled mape',
+    tabFrame: '3. Izaberi ram',
+    areaModeArea: 'Oblast',
+    areaModeAddress: 'Tačna adresa',
+    areaModePins: 'Pinovi',
+    areaModeRoute: 'Ruta / Deo rute',
+    addressSearchPlaceholder: 'Ulica, broj i grad (npr. Knez Mihailova 10, Beograd)...',
+    addressHint: 'Pretraži tačnu adresu da automatski zumiraš i postaviš pin.',
+    addressPinAutoBtn: 'Automatski postavi pin na adresu',
+    routeFromPlaceholder: 'Početak (adresa ili mesto)...',
+    routeToPlaceholder: 'Kraj (adresa ili mesto)...',
+    routeWalk: 'Peške',
+    routeBike: 'Bajs',
+    routeDrive: 'Auto',
+    routeFindBtn: 'Prikaži rutu',
+    routeFinding: 'Tražim rutu...',
+    routeUploadGpxBtn: 'Učitaj GPX fajl',
+    routeTrimStartLabel: 'Početak dela rute',
+    routeTrimEndLabel: 'Kraj dela rute',
+    routeFitFrameBtn: 'Uklopi okvir na rutu',
+    routeColorLabel: 'Boja 3D rute',
+    routeShow3dLabel: 'Prikaži rutu kao izdignutu 3D traku',
+    routeClearBtn: 'Ukloni rutu',
+    routeWidthLabel: 'Širina 3D rute',
+    routeHeightLabel: 'Visina 3D rute',
+    routeErrorGeneric: 'Ruta nije pronađena. Proveri početnu i krajnju tačku.',
+    routeHint: 'Pronađi rutu između dve adrese ili učitaj GPX fajl, pa isečkom odaberi deo rute.',
+    grayFrameBadge: 'Neutralni sivi ram (izgled mape)',
+    frameStyleLabel: 'Tip / profil rama',
+    engravingStyleLabel: 'Stil gravure',
+    engravingBezelBottom: 'Na donjem ramu',
+    engravingPlaqueBrass: 'Mesingana pločica',
+    engravingPlaqueWood: 'Drvena pločica',
+    engravingNone: 'Bez gravure',
+    engravingFontLabel: 'Font gravure',
+    fontModern: 'Moderni',
+    fontSerif: 'Klasični Serif',
+    fontMono: 'Mono koordinate',
+    stepGenerateAndView: 'Generiši i pogledaj 3D mapu',
+    stepBackToArea: 'Nazad na izbor oblasti',
+    stepNextToFrame: 'Nastavi na izbor rama',
+    stepBackToMap: 'Nazad na podešavanje mape',
   },
   en: {
     brandTagline: 'Wood · 3D Print · Serbia',
@@ -639,5 +725,48 @@ export const translations: Record<Language, Dictionary> = {
     detailsColorLabel: 'Details Color (P3C)',
     exportP3cBtn: 'P3C 3MF (7 colors)',
     exportX2dBtn: 'X2D Layers ZIP',
+    tabArea: '1. Select Area',
+    tabMap: '2. View Map',
+    tabFrame: '3. Select Frame',
+    areaModeArea: 'Area',
+    areaModeAddress: 'Exact Address',
+    areaModePins: 'Pins',
+    areaModeRoute: 'Route / Segment',
+    addressSearchPlaceholder: 'Street, number & city (e.g. 10 Rue de Rivoli, Paris)...',
+    addressHint: 'Search an exact street address to zoom in and drop a pin.',
+    addressPinAutoBtn: 'Auto-drop pin on address',
+    routeFromPlaceholder: 'Start address or place...',
+    routeToPlaceholder: 'End address or place...',
+    routeWalk: 'Walk',
+    routeBike: 'Bike',
+    routeDrive: 'Drive',
+    routeFindBtn: 'Find Route',
+    routeFinding: 'Routing...',
+    routeUploadGpxBtn: 'Upload GPX',
+    routeTrimStartLabel: 'Segment Start',
+    routeTrimEndLabel: 'Segment End',
+    routeFitFrameBtn: 'Fit frame to route',
+    routeColorLabel: '3D Route Color',
+    routeShow3dLabel: 'Render route as raised 3D ribbon',
+    routeClearBtn: 'Clear Route',
+    routeWidthLabel: '3D Route Width',
+    routeHeightLabel: '3D Route Height',
+    routeErrorGeneric: 'Could not compute route. Please check start and end points.',
+    routeHint: 'Route between two addresses or upload a GPX track, then trim to any segment.',
+    grayFrameBadge: 'Neutral gray preview frame',
+    frameStyleLabel: 'Frame Type / Profile',
+    engravingStyleLabel: 'Engraving Style',
+    engravingBezelBottom: 'Bottom Bezel',
+    engravingPlaqueBrass: 'Brass Plaque',
+    engravingPlaqueWood: 'Wood Plaque',
+    engravingNone: 'No Engraving',
+    engravingFontLabel: 'Engraving Font',
+    fontModern: 'Modern Sans',
+    fontSerif: 'Classic Serif',
+    fontMono: 'Mono Coords',
+    stepGenerateAndView: 'Generate & View 3D Map',
+    stepBackToArea: 'Back to Select Area',
+    stepNextToFrame: 'Continue to Select Frame',
+    stepBackToMap: 'Back to Map Settings',
   },
 };
