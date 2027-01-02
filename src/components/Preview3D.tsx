@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
@@ -170,6 +170,8 @@ export function Preview3D({
   const controlsRef = useRef<OrbitControls | null>(null);
   const modelRootRef = useRef<THREE.Group | null>(null);
   const requestRenderRef = useRef<() => void>(() => undefined);
+  const zoomHintTimerRef = useRef<number | null>(null);
+  const [showZoomHint, setShowZoomHint] = useState(false);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -295,11 +297,40 @@ export function Preview3D({
     });
     resizeObserver.observe(container);
 
+    // Separate page scroll from 3D zoom: Ctrl/Cmd + wheel or trackpad pinch zooms camera;
+    // plain wheel / two-finger scroll stops before OrbitControls so the page scrolls naturally.
+    const handleWheelCapture = (ev: WheelEvent) => {
+      if (ev.ctrlKey || ev.metaKey) {
+        ev.preventDefault();
+        if (zoomHintTimerRef.current !== null) {
+          window.clearTimeout(zoomHintTimerRef.current);
+          zoomHintTimerRef.current = null;
+        }
+        setShowZoomHint(false);
+      } else {
+        ev.stopPropagation();
+        setShowZoomHint(true);
+        if (zoomHintTimerRef.current !== null) {
+          window.clearTimeout(zoomHintTimerRef.current);
+        }
+        zoomHintTimerRef.current = window.setTimeout(() => {
+          setShowZoomHint(false);
+          zoomHintTimerRef.current = null;
+        }, 1800);
+      }
+    };
+    container.addEventListener('wheel', handleWheelCapture, { capture: true, passive: false });
+
     // Initial frame
     scheduleFrame();
 
     return () => {
       isDisposed = true;
+      container.removeEventListener('wheel', handleWheelCapture, { capture: true });
+      if (zoomHintTimerRef.current !== null) {
+        window.clearTimeout(zoomHintTimerRef.current);
+        zoomHintTimerRef.current = null;
+      }
       if (rafId !== 0) cancelAnimationFrame(rafId);
       requestRenderRef.current = () => undefined;
       controls.removeEventListener('start', handleControlStart);
@@ -700,6 +731,14 @@ export function Preview3D({
       )}
 
       <div className="three-viewport" ref={mountRef}>
+        {framePreviewMode === 'gray' && (
+          <div className="gray-frame-notice">{t.grayFrameBadge}</div>
+        )}
+        {showZoomHint && (
+          <div className="zoom-gesture-toast" role="status">
+            {t.zoomGestureHint}
+          </div>
+        )}
         {isLoading && (
           <div className="viewport-loading-overlay">
             <Loader2 size={20} className="spin" />

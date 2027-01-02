@@ -91,6 +91,7 @@ export interface Dictionary {
   showFrame: string;
   wireframe: string;
   previewHint: string;
+  zoomGestureHint: string;
   previewEmptyTitle: string;
   previewEmptyDesc: string;
   previewLoading: string;
@@ -332,7 +333,8 @@ export const translations: Record<Language, Dictionary> = {
     buildingHeight: 'Skala visine zgrada',
     showFrame: 'Prikaži drveni ram',
     wireframe: 'Mreža (Wireframe)',
-    previewHint: 'Prevuci za rotaciju · Skrol za zum · Desni klik za pomeranje',
+    previewHint: 'Prevuci za rotaciju · Ctrl + skrol / pinch za zum · Desni klik za pomeranje',
+    zoomGestureHint: 'Koristi Ctrl + skrol ili štipanje (pinch) na tačpedu za zumiranje',
     previewEmptyTitle: 'Spreman za tvoj 3D pregled',
     previewEmptyDesc: 'Izaberi oblast i klikni „Generiši” da učitaš zaštićeni 3D pregled.',
     previewLoading: 'Generišem zaštićeni 3D pregled na serveru...',
@@ -594,7 +596,8 @@ export const translations: Record<Language, Dictionary> = {
     buildingHeight: 'Building Height Scale',
     showFrame: 'Show Wood Frame',
     wireframe: 'Wireframe',
-    previewHint: 'Drag to orbit · Scroll to zoom · Right-drag to pan',
+    previewHint: 'Drag to orbit · Ctrl + scroll / pinch to zoom · Right-drag to pan',
+    zoomGestureHint: 'Use Ctrl + scroll or trackpad pinch to zoom',
     previewEmptyTitle: 'Ready for your 3D preview',
     previewEmptyDesc: 'Frame an area and click Generate to load your protected 3D preview.',
     previewLoading: 'Generating protected 3D preview on server...',
