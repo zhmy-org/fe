@@ -142,6 +142,7 @@ export function MapSelector({
   onPlacePicked,
   onGenerateAndView,
 }: MapSelectorProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
@@ -151,6 +152,9 @@ export function MapSelector({
   const enforceLimitRef = useRef<boolean>(enforceCityLimit);
   enforceLimitRef.current = enforceCityLimit;
 
+  const zoomHintTimerRef = useRef<number | null>(null);
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [showZoomHint, setShowZoomHint] = useState(false);
   const [subMode, setSubMode] = useState<AreaSubMode>('area');
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -185,6 +189,35 @@ export function MapSelector({
   onMarkersChangeRef.current = onMarkersChange;
 
   const aspectRatio = frame.innerWidthMm / frame.innerHeightMm;
+
+  let boxDims: { w: number; h: number } | null = null;
+  if (stageSize.w > 0 && stageSize.h > 0) {
+    const maxW = Math.min(stageSize.w * 0.82, Math.max(120, stageSize.w - 88));
+    const maxH = Math.min(stageSize.h * 0.82, Math.max(120, stageSize.h - 64));
+    let boxW = maxW;
+    let boxH = boxW / aspectRatio;
+    if (boxH > maxH) {
+      boxH = maxH;
+      boxW = boxH * aspectRatio;
+    }
+    boxDims = {
+      w: Math.max(60, Math.round(boxW)),
+      h: Math.max(60, Math.round(boxH)),
+    };
+  }
+
+  const boxW = boxDims?.w ?? 0;
+  const boxH = boxDims?.h ?? 0;
+
+  const boxStyle: React.CSSProperties = boxDims
+    ? {
+        width: `${boxDims.w}px`,
+        height: `${boxDims.h}px`,
+      }
+    : {
+        width: '55%',
+        height: '55%',
+      };
 
   const syncCityZoomLimit = useCallback((animate = false) => {
     const map = mapRef.current;
@@ -235,13 +268,15 @@ export function MapSelector({
 
   // Initialize Leaflet map once
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
+    const mapContainer = mapContainerRef.current;
+    if (!mapContainer || mapRef.current) return;
 
     const initial = MAP_PRESETS.find((p) => p.id === 'beograd') ?? MAP_PRESETS[0];
-    const map = L.map(mapContainerRef.current, {
+    const map = L.map(mapContainer, {
       center: initial.center,
       zoom: initial.zoom,
       zoomControl: true,
+      scrollWheelZoom: false,
       attributionControl: true,
     });
 
@@ -273,12 +308,75 @@ export function MapSelector({
       setPlacingMarker(false);
     });
 
+    // Separate page scroll from map zoom: Ctrl/Cmd + wheel or trackpad pinch zooms map;
+    // plain wheel / two-finger scroll scrolls the page naturally with a brief hint.
+    let wheelAccum = 0;
+    let wheelResetTimer: number | null = null;
+    let lastZoomAt = 0;
+
+    const handleWheel = (ev: WheelEvent) => {
+      if (ev.ctrlKey || ev.metaKey) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (zoomHintTimerRef.current !== null) {
+          window.clearTimeout(zoomHintTimerRef.current);
+          zoomHintTimerRef.current = null;
+        }
+        setShowZoomHint(false);
+
+        const dy =
+          ev.deltaMode === 1
+            ? ev.deltaY * 40
+            : ev.deltaMode === 2
+              ? ev.deltaY * 300
+              : ev.deltaY;
+        wheelAccum += dy;
+
+        if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
+        wheelResetTimer = window.setTimeout(() => {
+          wheelAccum = 0;
+          wheelResetTimer = null;
+        }, 240);
+
+        const now = Date.now();
+        if (Math.abs(wheelAccum) >= 40 && now - lastZoomAt >= 140) {
+          const delta = wheelAccum < 0 ? 1 : -1;
+          const nextZoom = Math.min(
+            map.getMaxZoom(),
+            Math.max(map.getMinZoom(), map.getZoom() + delta)
+          );
+          if (nextZoom !== map.getZoom()) {
+            map.setZoomAround(map.mouseEventToLatLng(ev), nextZoom, { animate: true });
+          }
+          wheelAccum = 0;
+          lastZoomAt = now;
+        }
+      } else {
+        setShowZoomHint(true);
+        if (zoomHintTimerRef.current !== null) {
+          window.clearTimeout(zoomHintTimerRef.current);
+        }
+        zoomHintTimerRef.current = window.setTimeout(() => {
+          setShowZoomHint(false);
+          zoomHintTimerRef.current = null;
+        }, 1800);
+      }
+    };
+
+    mapContainer.addEventListener('wheel', handleWheel, { passive: false });
+
     window.setTimeout(() => {
       map.invalidateSize();
       computeSelectionBounds();
     }, 120);
 
     return () => {
+      mapContainer.removeEventListener('wheel', handleWheel);
+      if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
+      if (zoomHintTimerRef.current !== null) {
+        window.clearTimeout(zoomHintTimerRef.current);
+        zoomHintTimerRef.current = null;
+      }
       map.off('moveend zoomend resize', computeSelectionBounds);
       map.remove();
       mapRef.current = null;
@@ -286,6 +384,45 @@ export function MapSelector({
       routeLayerRef.current = null;
     };
   }, [computeSelectionBounds]);
+
+  // Measure the Leaflet stage so the aspect-locked viewfinder always fits inside it
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const w = Math.round(el.clientWidth);
+      const h = Math.round(el.clientHeight);
+      if (w > 0 && h > 0) {
+        setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const w = Math.round(entry ? entry.contentRect.width : el.clientWidth);
+      const h = Math.round(entry ? entry.contentRect.height : el.clientHeight);
+      if (w > 0 && h > 0) {
+        setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
+    });
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isVisible]);
+
+  // Keep Leaflet tile grid sized cleanly whenever the stage dimensions change
+  useEffect(() => {
+    if (stageSize.w === 0 || stageSize.h === 0) return;
+    mapRef.current?.invalidateSize();
+  }, [stageSize.w, stageSize.h]);
 
   // Invalidate Leaflet container size whenever Tab 1 becomes visible again
   useEffect(() => {
@@ -410,6 +547,16 @@ export function MapSelector({
     }, 60);
     return () => window.clearTimeout(id);
   }, [enforceCityLimit, aspectRatio, syncCityZoomLimit, computeSelectionBounds]);
+
+  // Recompute selection bounds cleanly once pixel viewfinder dimensions update
+  useEffect(() => {
+    if (boxW === 0 || boxH === 0) return;
+    const raf = window.requestAnimationFrame(() => {
+      syncCityZoomLimit(false);
+      computeSelectionBounds();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [boxW, boxH, syncCityZoomLimit, computeSelectionBounds]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -609,40 +756,79 @@ export function MapSelector({
     : [];
   const activeRouteKm = activeRoutePts.length >= 2 ? computePolylineDistanceKm(activeRoutePts) : 0;
 
-  const boxStyle: React.CSSProperties =
-    aspectRatio >= 1
-      ? {
-          width: '68%',
-          aspectRatio: `${frame.innerWidthMm} / ${frame.innerHeightMm}`,
-          maxHeight: '78%',
-        }
-      : {
-          height: '76%',
-          aspectRatio: `${frame.innerWidthMm} / ${frame.innerHeightMm}`,
-          maxWidth: '72%',
-        };
-
   return (
-    <div className="panel-card map-selector-card">
-      <div className="panel-header">
-        <div>
-          <h3 className="panel-title">
-            <MapPin size={18} />
-            <span>{t.tabArea}</span>
-          </h3>
-        </div>
-        {dims && (
-          <div className="area-readout">
-            <span>{t.areaLabel}:</span>
-            <strong>
-              {dims.widthKm < 10
-                ? `${dims.widthKm.toFixed(2)} × ${dims.heightKm.toFixed(2)} km`
-                : `${dims.widthKm.toFixed(1)} × ${dims.heightKm.toFixed(1)} km`}
-            </strong>
+    <div className="map-selector-grid">
+      <div className="panel-card map-selector-main">
+        <div className="panel-header">
+          <div>
+            <h3 className="panel-title">
+              <MapPin size={18} />
+              <span>{t.tabArea}</span>
+            </h3>
           </div>
-        )}
+          {dims && (
+            <div className="area-readout">
+              <span>{t.areaLabel}:</span>
+              <strong>
+                {dims.widthKm < 10
+                  ? `${dims.widthKm.toFixed(2)} × ${dims.heightKm.toFixed(2)} km`
+                  : `${dims.widthKm.toFixed(1)} × ${dims.heightKm.toFixed(1)} km`}
+              </strong>
+            </div>
+          )}
+        </div>
+
+        {/* Square Leaflet Map with Aspect-Locked Frame Viewfinder */}
+        <div ref={stageRef} className={`leaflet-stage ${placingMarker ? 'placing-marker' : ''}`}>
+          <div ref={mapContainerRef} className="leaflet-canvas" />
+          {showZoomHint && (
+            <div className="zoom-gesture-toast" role="status">
+              {t.zoomGestureHint}
+            </div>
+          )}
+          <div className="selection-overlay" aria-hidden="true">
+            <div ref={frameBoxRef} className="selection-frame" style={boxStyle}>
+              <span className="corner tl" />
+              <span className="corner tr" />
+              <span className="corner bl" />
+              <span className="corner br" />
+              <div className="selection-size-tag">
+                {frame.innerWidthMm} × {frame.innerHeightMm} mm
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {cityTooWide && <p className="map-hint-warning">{t.cityTooLargeHint}</p>}
+
+        <div className="map-footer-actions">
+          <div className="coord-chip">
+            {dims
+              ? formatCoordinates(dims.centerLat, dims.centerLng)
+              : '43.91° N · 19.44° E'}
+          </div>
+          <button
+            type="button"
+            className="btn-generate"
+            onClick={onGenerateAndView}
+            disabled={isGenerating}
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 size={17} className="spin" />
+                <span>{t.generatingUnified}</span>
+              </>
+            ) : (
+              <>
+                <Sparkles size={17} />
+                <span>{t.stepGenerateAndView} →</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
+      <div className="panel-card map-selector-side">
       {/* 4 Sub-mode Pills: Area / Exact Address / Pins / Route */}
       <div className="area-mode-pills" role="tablist">
         <button
@@ -1097,49 +1283,6 @@ export function MapSelector({
           )}
         </div>
       )}
-
-      {/* Spacious Leaflet Map with Aspect-Locked Frame Viewfinder */}
-      <div className={`leaflet-stage ${placingMarker ? 'placing-marker' : ''}`}>
-        <div ref={mapContainerRef} className="leaflet-canvas" />
-        <div className="selection-overlay" aria-hidden="true">
-          <div ref={frameBoxRef} className="selection-frame" style={boxStyle}>
-            <span className="corner tl" />
-            <span className="corner tr" />
-            <span className="corner bl" />
-            <span className="corner br" />
-            <div className="selection-size-tag">
-              {frame.innerWidthMm} × {frame.innerHeightMm} mm
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {cityTooWide && <p className="map-hint-warning">{t.cityTooLargeHint}</p>}
-
-      <div className="map-footer-actions">
-        <div className="coord-chip">
-          {dims
-            ? formatCoordinates(dims.centerLat, dims.centerLng)
-            : '43.91° N · 19.44° E'}
-        </div>
-        <button
-          type="button"
-          className="btn-generate"
-          onClick={onGenerateAndView}
-          disabled={isGenerating}
-        >
-          {isGenerating ? (
-            <>
-              <Loader2 size={17} className="spin" />
-              <span>{t.generatingUnified}</span>
-            </>
-          ) : (
-            <>
-              <Sparkles size={17} />
-              <span>{t.stepGenerateAndView} →</span>
-            </>
-          )}
-        </button>
       </div>
     </div>
   );

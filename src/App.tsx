@@ -691,9 +691,6 @@ export default function App() {
                 {activeTab !== 'area' && (
                   <div className="studio-stage-grid">
                     <div className="studio-stage-main">
-                      {activeTab === 'map' && (
-                        <div className="gray-frame-notice">{t.grayFrameBadge}</div>
-                      )}
                       <Preview3D
                         t={t}
                         frame={frame}
